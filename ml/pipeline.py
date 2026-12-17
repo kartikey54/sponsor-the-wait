@@ -202,6 +202,9 @@ prior = np.bincount(y, minlength=5) / len(y)
 
 def report(name, P, cls=None):
     days_true = np.array(CLASS_DAYS)[y]
+    if P is None:  # rule baselines give a class only, no probabilities
+        return {"model": name, "auc_long_wait": None, "brier_long_wait": None, "logloss_5class": None,
+                "mae_days": round(float(np.mean(np.abs(np.array(CLASS_DAYS)[cls] - days_true))), 2), "qwk": round(qwk(y, cls), 4)}
     ed = expected_days(P)
     r = {
         "model": name,
@@ -219,7 +222,7 @@ rule_P = np.tile(prior, (len(y), 1))
 rule_cls = np.where((X0.PhotoAmt == 0) | (X0.Age > 24), 4, 2)
 results = [
     report("prior (predict class shares)", rule_P, np.full(len(y), 4)),
-    report("hand rule: no photo or age>24m -> long wait", rule_P, rule_cls),
+    report("hand rule: no photo or age>24m -> long wait", None, rule_cls),
     report("logistic regression", oof_lr_P, np.digitize(expected_days(oof_lr_P), fit_cuts(expected_days(oof_lr_P), y))),
     report("gradient boosting + text score (shipped)", oof_P, oof_cls),
 ]
@@ -303,11 +306,16 @@ for name, f in FIXES.items():
 fixes = pd.DataFrame(fix_rows)
 print(fixes.to_string(index=False))
 print("These are model associations, not causal effects. The app words them as 'listings like this tend to wait less'.")
+print("Median age (months) by Vaccinated (1 yes, 2 no, 3 unsure):", df.groupby("Vaccinated").Age.median().to_dict())
+print("Median age (months) by Sterilized:", df.groupby("Sterilized").Age.median().to_dict())
+print("Vaccinated/sterilised pets are older, and older pets wait longer, so the app never suggests these as fixes.")
 
 # %% [markdown]
-# ## Goal guard
-# A campaign goal far above the model's care budget is a common sign of padding or a scam.
-# We simulate honest goals (budget x noise) and inflated goals (x3 to x10) and measure the flag rate.
+# ## Goal guard (sanity check, not a detection benchmark)
+# A campaign goal far above the model's care budget is a common sign of padding.
+# We have no labelled fraud data, so this only checks the threshold choice: how often would an honest goal
+# with realistic spread (lognormal, sigma 0.35) be held? Inflated goals are simulated at 3x to 10x, so they
+# are caught by construction; that number is shown only to confirm the code path.
 
 # %%
 rng = np.random.default_rng(SEED)
@@ -324,7 +332,7 @@ print(guard)
 # %% [markdown]
 # ## Export the model for the browser
 # Trees are written as flat arrays. The JavaScript evaluator in the app reproduces `predict_proba`;
-# a parity test in the repo checks the two agree to 1e-6 on 500 rows.
+# a parity test in the repo checks the two agree to 1e-5 on 500 synthetic rows.
 
 # %%
 def export_tree(t):

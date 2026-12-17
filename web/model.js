@@ -118,7 +118,6 @@
     { key: "desc", label: "Write a fuller description (80+ words: personality, habits, who they suit)",
       apply: (p) => { const w = String(p.Description || "").split(/\s+/).filter(Boolean).length; return w >= 80 ? p : Object.assign({}, p, { Description: String(p.Description || "") + " " + "x ".repeat(80 - w) }); } },
     { key: "video", label: "Add a short video", apply: (p) => Object.assign({}, p, { VideoAmt: Math.max(num(p.VideoAmt, 0), 1) }) },
-    { key: "name", label: "Give them a name", apply: (p) => (String(p.Name || "").trim() ? p : Object.assign({}, p, { Name: "Buddy" })) },
   ];
 
   function analyse(model, pet, opts) {

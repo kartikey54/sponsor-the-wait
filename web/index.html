@@ -29,6 +29,7 @@
         <label class="sort">Sort <select id="sort"><option value="need">Longest likely wait</option><option value="budget">Largest care budget</option><option value="name">Name</option></select></label>
       </div>
     </div>
+    <input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
     <div id="cards" class="cards"></div>
     <p class="fine">Pets shown are made-up examples (the model was trained on the PetFinder.my Kaggle dataset). Donations in this demo are simulated; no money moves.</p>
   </section>
@@ -92,7 +93,7 @@
     <ol>
       <li><b>Predict the wait.</b> A gradient-boosted tree model trained on 14,993 PetFinder.my listings estimates how long a pet is likely to stay in care, from details a rescuer already knows. It is validated so that no rescuer appears in both training and test data.</li>
       <li><b>Turn it into a budget.</b> Estimated days x daily food and care cost, plus one vet check. That is the campaign goal. Rescuers can edit the cost assumptions.</li>
-      <li><b>Guard the goal.</b> A goal more than 2.5x the estimate is held for a quick human check. Honest goals pass, padded ones do not.</li>
+      <li><b>Guard the goal.</b> A goal more than 2.5x the estimate is held for a quick human check. Goals near the estimate go live at once; goals far above it wait for a person to check.</li>
       <li><b>Show who needs it most.</b> Donors see pets most likely to wait longest first, so money reaches the animals who need it most.</li>
       <li><b>Shorten the wait.</b> Rescuers see listing fixes (more photos, fuller description, a video) the model links with shorter waits, and the care money each could save.</li>
     </ol>

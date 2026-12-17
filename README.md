@@ -24,7 +24,15 @@ Everything is static files. The model is a 212 KB JSON file of decision trees, a
 | Hosting (GitHub Pages or Cloudflare Pages free tier) | US$0 |
 | Inference (client-side) | US$0 |
 | Data transfer, about 1 GB | US$0 free tier, under US$0.10 on a paid CDN |
-| Payment fees (paid by the gateway from each donation) | about 3% of funds |
+| Payment fees (taken by the gateway from each donation) | about 3% of funds |
+
+Expected funds per 1,000 active users a month (assumptions to test in a pilot, not measured):
+
+| Scenario | Share who donate | Average gift | Raised | Cost (hosting + fees) |
+|---|---|---|---|---|
+| Low | 1% | RM 10 | RM 100 | about RM 3 |
+| Base | 3% | RM 20 | RM 600 | about RM 18 |
+| High | 5% | RM 30 | RM 1,500 | about RM 45 |
 
 ## How the model works
 
@@ -47,13 +55,13 @@ Validation is 5-fold cross-validation **grouped by rescuer**, so no rescuer appe
 | Model | AUC (100+ day wait) | Quadratic kappa | MAE (days) |
 |---|---|---|---|
 | Predict class shares | 0.50 | 0.00 | 41.0 |
-| Hand rule (no photo or age over 2 years) | n/a | 0.07 | n/a |
+| Hand rule (no photo or age over 2 years) | n/a | 0.07 | 41.1 |
 | Logistic regression | 0.69 | 0.26 | 38.9 |
 | **Gradient boosting + text score (shipped)** | **0.77** | **0.38** | **36.1** |
 
 The long-wait probability is calibrated within 6 points in every bin with 100+ listings. Full error analysis (by species, age, photo count and rescuer size) is in the notebook.
 
-One honest finding: vaccinated and spayed pets *look* slower to adopt in this data, because they tend to be older. The app does not suggest those as "fixes". It only suggests changes the model links with shorter waits.
+One honest finding: vaccinated and spayed pets *look* slower to adopt in this data. They are also much older (median 7 and 12 months, against 2 months for unvaccinated and unspayed pets), and older pets wait longer. The app does not suggest those as "fixes". It only suggests changes the model links with shorter waits.
 
 ## Where the money goes
 

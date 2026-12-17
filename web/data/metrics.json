@@ -10,10 +10,10 @@
   },
   {
    "model": "hand rule: no photo or age>24m -> long wait",
-   "auc_long_wait": 0.5,
-   "brier_long_wait": 0.2016,
-   "logloss_5class": 1.4654,
-   "mae_days": 40.96,
+   "auc_long_wait": null,
+   "brier_long_wait": null,
+   "logloss_5class": null,
+   "mae_days": 41.06,
    "qwk": 0.0688
   },
   {

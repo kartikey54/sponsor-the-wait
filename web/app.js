@@ -11,8 +11,8 @@
 
   // ---------- cost settings ----------
   function costOpts() {
-    const v = (id, d) => { const n = Number($("#" + id).value); return Number.isFinite(n) && n >= 0 ? n : d; };
-    return { dailyDog: v("dailyDog", 6), dailyCat: v("dailyCat", 4), vetOnce: v("vetOnce", 150) };
+    const v = (id, d, lo, hi) => { const raw = $("#" + id).value; const n = Number(raw); return raw === "" || !Number.isFinite(n) ? d : Math.min(Math.max(n, lo), hi); };
+    return { dailyDog: v("dailyDog", 6, 1, 30), dailyCat: v("dailyCat", 4, 1, 30), vetOnce: v("vetOnce", 150, 0, 1000) };
   }
 
   // ---------- simulated ledger (localStorage) ----------
@@ -72,7 +72,7 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-amt]");
     if (!b) return;
-    const sig = STW.botSignals({ honeypot: "", msOnPage: Date.now() - pageStart, donationsLastMinute: recentCount() });
+    const sig = STW.botSignals({ honeypot: ($("#hp") || {}).value || "", msOnPage: Date.now() - pageStart, donationsLastMinute: recentCount() });
     if (sig.bot) { toast("Held for review: " + sig.reasons.join(", ") + ". Please try again shortly."); return; }
     record(b.dataset.pet, Number(b.dataset.amt));
     toast(`Thank you. ${rm(b.dataset.amt)} simulated donation recorded (demo, no payment taken).`);
@@ -139,7 +139,11 @@
     const c = STW.decodeCampaign(token);
     const el = $("#campaign");
     if (!c || !c.pet) { el.innerHTML = `<h1>Campaign link not valid</h1><p>This link is damaged or was edited. Ask the rescuer for a fresh link.</p>`; return; }
-    const a = STW.analyse(model, c.pet, c.costs);
+    const cc = c.costs || {};
+    const clamp = (n, d, lo, hi) => (Number.isFinite(Number(n)) ? Math.min(Math.max(Number(n), lo), hi) : d);
+    const costs = { dailyDog: clamp(cc.dailyDog, 6, 1, 30), dailyCat: clamp(cc.dailyCat, 4, 1, 30), vetOnce: clamp(cc.vetOnce, 150, 0, 1000) };
+    const a = STW.analyse(model, c.pet, costs);
+    c.held = !STW.goalCheck(model, c.goal, a.budget).ok;
     const got = raised(c.id);
     const pct = Math.min(100, Math.round((100 * got) / Math.max(c.goal, 1)));
     el.innerHTML = `<div class="two"><div>
