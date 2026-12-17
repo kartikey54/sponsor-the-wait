@@ -17,12 +17,20 @@
    "qwk": 0.0688
   },
   {
-   "model": "logistic regression",
+   "model": "logistic regression (raw codes)",
    "auc_long_wait": 0.6731,
    "brier_long_wait": 0.1868,
    "logloss_5class": 1.4126,
    "mae_days": 39.0,
    "qwk": 0.2578
+  },
+  {
+   "model": "logistic regression (one-hot codes)",
+   "auc_long_wait": 0.7022,
+   "brier_long_wait": 0.1804,
+   "logloss_5class": 1.3958,
+   "mae_days": 37.88,
+   "qwk": 0.3102
   },
   {
    "model": "gradient boosting + text score (shipped)",

@@ -186,6 +186,19 @@ fold_models = []
 oof_abl_P = np.zeros((len(df), 5))
 oof_P = np.zeros((len(df), 5))
 oof_lr_P = np.zeros((len(df), 5))
+oof_lr1h_P = np.zeros((len(df), 5))
+from sklearn.compose import ColumnTransformer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.pipeline import make_pipeline
+CATS = ["Breed1", "State", "Color1", "Color2", "Gender", "MaturitySize", "FurLength", "Vaccinated", "Dewormed", "Sterilized", "Health"]
+
+
+def lr_onehot():
+    """Stronger linear baseline: codes such as breed and state one-hot encoded, numbers standardised."""
+    num_cols = [c for c in FEATURES if c not in CATS]
+    ct = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=20), CATS),
+                            ("num", StandardScaler(), num_cols)])
+    return make_pipeline(ct, LogisticRegression(max_iter=3000, C=0.5))
 oof_cls = np.zeros(len(df), dtype=int)
 t0 = time.time()
 for k, (tr, va) in enumerate(folds):
@@ -202,6 +215,7 @@ for k, (tr, va) in enumerate(folds):
     mu, sd = Xtr[FEATURES].mean(), Xtr[FEATURES].std().replace(0, 1)
     lr = LogisticRegression(max_iter=3000, C=1.0).fit((Xtr[FEATURES] - mu) / sd, y[tr])
     oof_lr_P[va] = lr.predict_proba((Xva[FEATURES] - mu) / sd)
+    oof_lr1h_P[va] = lr_onehot().fit(Xtr[FEATURES], y[tr]).predict_proba(Xva[FEATURES])
     # ablation: the same model plus the leaky rescuer_listings count (not shipped)
     oof_abl_P[va] = gbm().fit(Xtr[ABLATION], y[tr]).predict_proba(Xva[ABLATION])
     fold_models.append((m, Xva))
@@ -237,7 +251,8 @@ rule_cls = np.where((X0.PhotoAmt == 0) | (X0.Age > 24), 4, 2)
 results = [
     report("prior (predict class shares)", rule_P, np.full(len(y), 4)),
     report("hand rule: no photo or age>24m -> long wait", None, rule_cls),
-    report("logistic regression", oof_lr_P, np.digitize(expected_days(oof_lr_P), fit_cuts(expected_days(oof_lr_P), y))),
+    report("logistic regression (raw codes)", oof_lr_P, np.digitize(expected_days(oof_lr_P), fit_cuts(expected_days(oof_lr_P), y))),
+    report("logistic regression (one-hot codes)", oof_lr1h_P, np.digitize(expected_days(oof_lr1h_P), fit_cuts(expected_days(oof_lr1h_P), y))),
     report("gradient boosting + text score (shipped)", oof_P, oof_cls),
 ]
 abl = report("ablation, NOT shipped: + rescuer_listings (leaky)", oof_abl_P,
@@ -438,7 +453,7 @@ raw = open(os.path.join(OUT, "model.json"), "rb").read()
 print(f"model.json: {len(raw)/1024:.0f} KB raw, {len(gzip.compress(raw))/1024:.0f} KB gzipped")
 # Measured on the live Cloudflare Workers deployment (repo bench/): a cold visit downloads about 64 KB (brotli),
 # static files never run Worker code, and only the two /api calls (sign, verify) count as Worker requests.
-# See bench/RESULTS.md for the 1,000-user run and the Worker CPU time read from Cloudflare analytics.
+# See the README section "Cost, measured on Cloudflare Workers" and bench/ for the 1,000-user runs and Worker CPU time.
 print("inference: US$0 (client-side), hosting: US$0 on the Workers free plan, database: none")
 
 # %% [markdown]

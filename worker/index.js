@@ -18,6 +18,7 @@ function json(obj, status = 200) {
 let keyPromise = null;
 function hmacKey(env) {
   if (!keyPromise) {
+    if (!env.SIGN_KEY && !env.DEV) throw new Error("SIGN_KEY not set"); // fail closed: never sign with a default key
     keyPromise = crypto.subtle.importKey("raw", enc.encode(env.SIGN_KEY || "dev-only-key"), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   }
   return keyPromise;

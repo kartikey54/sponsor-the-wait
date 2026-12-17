@@ -35,7 +35,7 @@ Kaggle notebook: https://www.kaggle.com/code/kartikey54sharma/sponsor-the-wait-a
 
 ## Why it is cheap to run
 
-Everything is static files. The model is a 212 KB JSON file of decision trees, and it runs in the visitor's browser. There is no server, no database and no paid AI call. Campaign details travel inside the share link.
+The app and the model (a JSON file of decision trees, 47 KB compressed) are static files, and the model runs in the visitor's browser. A tiny Cloudflare Worker only signs and checks campaign links. No database and no paid AI call. Campaign details travel inside the share link.
 
 | Per 1,000 active users a month | Cost |
 |---|---|
@@ -78,7 +78,8 @@ Validation is 5-fold cross-validation **grouped by rescuer**, so no rescuer appe
 |---|---|---|---|
 | Predict class shares | 0.50 | 0.00 | 41.0 |
 | Hand rule (no photo or age over 2 years) | n/a | 0.07 | 41.1 |
-| Logistic regression | 0.67 | 0.26 | 39.0 |
+| Logistic regression (codes as numbers) | 0.67 | 0.26 | 39.0 |
+| Logistic regression (codes one-hot) | 0.70 | 0.31 | 37.9 |
 | **Gradient boosting + text score (shipped)** | **0.75** | **0.37** | **36.5** |
 | Ablation, not shipped: + rescuer's total listings | 0.77 | 0.38 | 36.0 |
 
