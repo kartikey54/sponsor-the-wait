@@ -96,3 +96,19 @@ test("care days and payment links", () => {
   assert.strictEqual(STW.safePayLink("http://example.com"), null);
   assert.strictEqual(STW.safePayLink(""), null);
 });
+
+test("payment pages: known gateways pass, look-alikes are flagged unverified", () => {
+  assert.ok(STW.knownGateway("https://toyyibpay.com/abc123"));
+  assert.ok(STW.knownGateway("https://www.billplz.com/bills/x"));
+  assert.ok(!STW.knownGateway("https://evil.example/pay"));
+  assert.ok(!STW.knownGateway("https://toyyibpay.com.evil.example/pay"));
+  assert.ok(!STW.knownGateway("http://toyyibpay.com/abc"));
+});
+
+test("goal guard: tiny goals are rejected and the suggested goal always passes the guard", () => {
+  assert.ok(!STW.goalCheck(model, 1, 500, 500).ok);
+  const pet = { Type: 2, Age: 14, Breed1: 266, PhotoAmt: 1, Description: "shy tabby" };
+  const a = STW.analyse(model, pet, { dailyCat: 30, dailyDog: 30, vetOnce: 150 });
+  const suggested = Math.min(a.budget, STW.goalCheck(model, a.budget, a.budget, a.refBudget).max);
+  assert.ok(STW.goalCheck(model, suggested, a.budget, a.refBudget).ok);
+});

@@ -116,7 +116,7 @@
   function goalCheck(model, goal, budget, refBudget) {
     const g = num(goal, 0);
     const base = guardBase(budget, refBudget === undefined ? budget : refBudget);
-    if (!(g > 0)) return { ok: false, reason: "Enter a goal above RM 0." };
+    if (!(g >= 10)) return { ok: false, max: Math.floor(model.guard * base), reason: "Enter a goal of at least RM 10." };
     if (g > model.guard * base) {
       const capped = base < num(budget, 0) ? ` Custom daily costs count up to ${COST_LIFT}x the defaults; above that, a receipt is needed.` : "";
       return { ok: false, max: Math.floor(model.guard * base), reason: `Goal is more than ${model.guard}x the estimated care budget (RM ${base}). It will be held for a quick check before going live.${capped}` };
@@ -148,6 +148,16 @@
     } catch (e) {
       return null;
     }
+  }
+
+  // Payment gateways used by Malaysian rescuers and shelters. Any other https page is shown with an "unverified" warning.
+  const GATEWAYS = ["toyyibpay.com", "billplz.com", "billplz-sandbox.com", "senangpay.my", "ipay88.com", "paypal.com", "paypal.me",
+    "stripe.com", "petfinder.my", "kitabisa.com", "gofundme.com", "simplygiving.com", "maybank2u.com.my", "duitnow.my"];
+  function knownGateway(url) {
+    const u = safePayLink(url);
+    if (!u) return false;
+    const h = new URL(u).hostname.toLowerCase();
+    return GATEWAYS.some((g) => h === g || h.endsWith("." + g));
   }
 
   // Suggestions the model agrees with: only fixes a rescuer can make today, kept only if they lower the wait.
@@ -219,7 +229,7 @@
   }
 
   const api = { tokens, textScore, predictProba, featurize, expectedDays, speedClass, careBudget, goalCheck, guardBase, analyse,
-    careDays, sponsorMatch, safePayLink, DEFAULT_COSTS,
+    careDays, sponsorMatch, safePayLink, knownGateway, DEFAULT_COSTS,
     encodeCampaign, decodeCampaign, botSignals, waitLabel, CLASS_LABEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.STW = api;

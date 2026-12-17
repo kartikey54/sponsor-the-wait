@@ -150,7 +150,19 @@
 
   function readPet() {
     const p = {};
-    for (const el of form.elements) if (el.name) p[el.name] = el.tagName === "TEXTAREA" || el.name === "Name" ? el.value : Number(el.value);
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      if (el.tagName === "TEXTAREA" || el.name === "Name") { p[el.name] = el.value; continue; }
+      let v = Number(el.value);
+      // Keep numbers inside the field's range and show the corrected value, so -3 photos never scores.
+      if (el.type === "number") {
+        const lo = Number(el.min), hi = Number(el.max);
+        const fixed = Math.round(Math.min(Math.max(Number.isFinite(v) ? v : lo, lo), hi));
+        if (el.value !== "" && fixed !== v) el.value = fixed;
+        v = fixed;
+      }
+      p[el.name] = v;
+    }
     return p;
   }
   function estimateHTML(p, a, editable) {
@@ -163,7 +175,7 @@
       <div class="stat"><span>${rm(a.budget)}</span> estimated care budget</div>
       <h3>Listing fixes</h3>${fixes}
       ${editable ? `<h3>Campaign goal</h3>
-      <label class="goalin">Goal (RM) <input id="goal" type="number" min="1" value="${a.budget}"></label>
+      <label class="goalin">Goal (RM) <input id="goal" type="number" min="10" value="${Math.min(a.budget, STW.goalCheck(model, a.budget, a.budget, a.refBudget).max || a.budget)}"></label>
       <p id="guard" class="guard"></p>
       <button id="publish" class="primary">Create share link</button>
       <p class="fine">Model estimates are rough (typical error about a month). Use them as a starting point.</p>` : ""}`;
@@ -185,7 +197,12 @@
       const pay = STW.safePayLink($("#payLink").value);
       if ($("#payLink").value.trim() && !pay) { toast("Payment page must be a full https:// link."); return; }
       const c = { v: 1, pet: p, goal: Math.round(Number($("#goal").value)), budget: a.budget, held: !g.ok, costs: costOpts(), pay: pay || undefined, id: "c" + Date.now().toString(36) };
-      location.hash = "c=" + STW.encodeCampaign(c);
+      // On Cloudflare Workers the server re-checks the goal with the same model and signs the link.
+      // On a plain static host (GitHub Pages) there is no /api, so the link keeps only its checksum.
+      fetch("api/campaign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c) })
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then((j) => { location.hash = "c=" + j.token + "&s=" + j.sig; })
+        .catch(() => { location.hash = "c=" + STW.encodeCampaign(c); });
     });
   }
   // Editing the payment link should not reset a goal the rescuer already typed.
@@ -220,16 +237,36 @@
         <p class="goal">${rm(got)} raised of ${rm(c.goal)}</p>
         <p class="sub">${Math.round(STW.careDays(got, c.pet.Type, costs))} of ${Math.round(a.days)} expected days funded${matched && !c.held ? " &middot; a sponsor matches gifts 1:1 for this pet" : ""}</p>
         <div class="give">${[5, 10, 25, 50].map((n) => `<button data-pet="${esc(c.id)}" data-amt="${n}" ${c.held ? "disabled" : ""}>${rm(n)}</button>`).join("")}<button class="month" data-pet="${esc(c.id)}" data-amt="30" data-monthly="1" ${c.held ? "disabled" : ""}>RM 30/mo</button></div>
-        ${pay ? `<p class="payto">Gifts go straight to the rescuer's own payment page: <b>${esc(new URL(pay).hostname)}</b>. This app never holds the money.</p>` : `<p class="fine">This campaign has no payment page yet, so gifts are recorded as pledges only.</p>`}
+        ${pay ? `<p class="payto">Gifts go straight to the rescuer's payment page: <b>${esc(new URL(pay).hostname)}</b>. This app never holds the money.</p>${STW.knownGateway(pay) ? `<p class="fine">${esc(new URL(pay).hostname)} is a known payment gateway.</p>` : `<p class="guard warn">Unverified payment page: not a gateway we recognise. Give only if you know this rescuer. On PetFinder.my, only a verified listing owner could set it.</p>`}` : `<p class="fine">This campaign has no payment page yet, so gifts are recorded as pledges only.</p>`}
         <p class="fine">RM 5 covers about a day of food. Demo: gift totals are stored only in this browser.</p>
         <div class="share"><p class="sharemsg">${esc(msg)}</p><button id="copy" class="ghost">Copy share message and link</button></div>
       </div><aside class="panel">${estimateHTML(c.pet, a, false)}</aside></div>`;
     $("#copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(msg + " " + location.href); toast("Message and link copied"); });
   }
 
+  // Server check of a signed link: a goal edited in the link fails the signature and is held.
+  function verifyLink(tok, sig) {
+    fetch("api/verify?t=" + encodeURIComponent(tok) + "&s=" + encodeURIComponent(sig))
+      .then((r) => r.json())
+      .then((j) => {
+        const el = $("#campaign .kicker");
+        if (!el) return;
+        if (j.valid && !j.held) { el.insertAdjacentHTML("afterend", `<p class="guard good">Server-checked: goal is within ${2.5}x the model's care budget (RM ${j.budget}). Signed link.</p>`); return; }
+        el.insertAdjacentHTML("afterend", `<p class="guard warn">${j.valid ? "This goal is held for a quick check." : "This link was changed after it was signed, so donations are held until the rescuer shares a fresh link."}</p>`);
+        document.querySelectorAll("#campaign .give button").forEach((b) => (b.disabled = true));
+      })
+      .catch(() => {});
+  }
+
   function route() {
     const h = location.hash.slice(1);
-    if (h.startsWith("c=")) { renderCampaign(h.slice(2)); show("campaign"); return; }
+    if (h.startsWith("c=")) {
+      const [tok, sig] = h.slice(2).split("&s=");
+      renderCampaign(tok);
+      show("campaign");
+      if (sig) verifyLink(tok, sig);
+      return;
+    }
     const v = ["feed", "create", "how"].includes(h) ? h : "feed";
     if (v === "feed") renderFeed();
     if (v === "create") renderEstimate();
