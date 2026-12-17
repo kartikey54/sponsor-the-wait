@@ -250,9 +250,9 @@
       .then((r) => r.json())
       .then((j) => {
         const el = $("#campaign .kicker");
-        if (!el) return;
-        if (j.valid && !j.held) { el.insertAdjacentHTML("afterend", `<p class="guard good">Server-checked: goal is within ${2.5}x the model's care budget (RM ${j.budget}). Signed link.</p>`); return; }
-        el.insertAdjacentHTML("afterend", `<p class="guard warn">${j.valid ? "This goal is held for a quick check." : "This link was changed after it was signed, so donations are held until the rescuer shares a fresh link."}</p>`);
+        if (!el || $("#campaign .verify")) return;
+        if (j.valid && !j.held) { el.insertAdjacentHTML("afterend", `<p class="guard good verify">Server-checked: goal is within ${2.5}x the model's care budget (RM ${j.budget}). Signed link.</p>`); return; }
+        el.insertAdjacentHTML("afterend", `<p class="guard warn verify">${j.valid ? "This goal is held for a quick check." : "This link was changed after it was signed, so donations are held until the rescuer shares a fresh link."}</p>`);
         document.querySelectorAll("#campaign .give button").forEach((b) => (b.disabled = true));
       })
       .catch(() => {});
