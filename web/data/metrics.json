@@ -1,0 +1,238 @@
+{
+ "results": [
+  {
+   "model": "prior (predict class shares)",
+   "auc_long_wait": 0.5,
+   "brier_long_wait": 0.2016,
+   "logloss_5class": 1.4654,
+   "mae_days": 40.96,
+   "qwk": 0.0
+  },
+  {
+   "model": "hand rule: no photo or age>24m -> long wait",
+   "auc_long_wait": 0.5,
+   "brier_long_wait": 0.2016,
+   "logloss_5class": 1.4654,
+   "mae_days": 40.96,
+   "qwk": 0.0688
+  },
+  {
+   "model": "logistic regression",
+   "auc_long_wait": 0.6938,
+   "brier_long_wait": 0.1831,
+   "logloss_5class": 1.3984,
+   "mae_days": 38.94,
+   "qwk": 0.2576
+  },
+  {
+   "model": "gradient boosting + text score (shipped)",
+   "auc_long_wait": 0.7735,
+   "brier_long_wait": 0.1633,
+   "logloss_5class": 1.342,
+   "mae_days": 36.05,
+   "qwk": 0.3788
+  }
+ ],
+ "calibration": [
+  {
+   "bin": "0.0-0.1",
+   "n": 2945,
+   "predicted": 0.063,
+   "observed": 0.054
+  },
+  {
+   "bin": "0.1-0.2",
+   "n": 3617,
+   "predicted": 0.148,
+   "observed": 0.144
+  },
+  {
+   "bin": "0.2-0.3",
+   "n": 2682,
+   "predicted": 0.247,
+   "observed": 0.249
+  },
+  {
+   "bin": "0.3-0.4",
+   "n": 1968,
+   "predicted": 0.349,
+   "observed": 0.366
+  },
+  {
+   "bin": "0.4-0.5",
+   "n": 1392,
+   "predicted": 0.447,
+   "observed": 0.466
+  },
+  {
+   "bin": "0.5-0.6",
+   "n": 1102,
+   "predicted": 0.547,
+   "observed": 0.567
+  },
+  {
+   "bin": "0.6-0.7",
+   "n": 746,
+   "predicted": 0.647,
+   "observed": 0.622
+  },
+  {
+   "bin": "0.7-0.8",
+   "n": 424,
+   "predicted": 0.742,
+   "observed": 0.691
+  },
+  {
+   "bin": "0.8-0.9",
+   "n": 114,
+   "predicted": 0.841,
+   "observed": 0.833
+  }
+ ],
+ "slices": [
+  {
+   "slice": "species=cat",
+   "n": 6861,
+   "long_wait_rate": 0.26,
+   "auc": 0.774,
+   "mae_days": 36.4
+  },
+  {
+   "slice": "species=dog",
+   "n": 8132,
+   "long_wait_rate": 0.297,
+   "auc": 0.773,
+   "mae_days": 35.8
+  },
+  {
+   "slice": "age=0-3m",
+   "n": 7952,
+   "long_wait_rate": 0.185,
+   "auc": 0.762,
+   "mae_days": 33.2
+  },
+  {
+   "slice": "age=4-12m",
+   "n": 4259,
+   "long_wait_rate": 0.381,
+   "auc": 0.721,
+   "mae_days": 39.4
+  },
+  {
+   "slice": "age=1-3y",
+   "n": 1824,
+   "long_wait_rate": 0.428,
+   "auc": 0.716,
+   "mae_days": 39.7
+  },
+  {
+   "slice": "age=3y+",
+   "n": 958,
+   "long_wait_rate": 0.34,
+   "auc": 0.767,
+   "mae_days": 37.5
+  },
+  {
+   "slice": "photos=0",
+   "n": 341,
+   "long_wait_rate": 0.625,
+   "auc": 0.731,
+   "mae_days": 39.8
+  },
+  {
+   "slice": "photos=1-2",
+   "n": 5593,
+   "long_wait_rate": 0.315,
+   "auc": 0.748,
+   "mae_days": 38.0
+  },
+  {
+   "slice": "photos=3-5",
+   "n": 6539,
+   "long_wait_rate": 0.269,
+   "auc": 0.776,
+   "mae_days": 36.1
+  },
+  {
+   "slice": "photos=6+",
+   "n": 2520,
+   "long_wait_rate": 0.185,
+   "auc": 0.766,
+   "mae_days": 31.3
+  },
+  {
+   "slice": "rescuer=1 listing",
+   "n": 3783,
+   "long_wait_rate": 0.437,
+   "auc": 0.722,
+   "mae_days": 41.7
+  },
+  {
+   "slice": "rescuer=2-5",
+   "n": 3836,
+   "long_wait_rate": 0.302,
+   "auc": 0.724,
+   "mae_days": 38.5
+  },
+  {
+   "slice": "rescuer=6-50",
+   "n": 4892,
+   "long_wait_rate": 0.216,
+   "auc": 0.765,
+   "mae_days": 33.4
+  },
+  {
+   "slice": "rescuer=50+",
+   "n": 2482,
+   "long_wait_rate": 0.133,
+   "auc": 0.767,
+   "mae_days": 29.0
+  }
+ ],
+ "fixes": [
+  {
+   "fix": "photos to 5",
+   "rows_affected": 10326,
+   "mean_days_change": -2.64,
+   "share_that_raise_wait": 0.074
+  },
+  {
+   "fix": "vaccinated",
+   "rows_affected": 9095,
+   "mean_days_change": 1.14,
+   "share_that_raise_wait": 0.733
+  },
+  {
+   "fix": "dewormed",
+   "rows_affected": 6596,
+   "mean_days_change": 0.55,
+   "share_that_raise_wait": 0.341
+  },
+  {
+   "fix": "sterilised",
+   "rows_affected": 11892,
+   "mean_days_change": 6.4,
+   "share_that_raise_wait": 0.944
+  },
+  {
+   "fix": "description 80+ words",
+   "rows_affected": 11164,
+   "mean_days_change": -2.36,
+   "share_that_raise_wait": 0.087
+  },
+  {
+   "fix": "add a video",
+   "rows_affected": 14419,
+   "mean_days_change": -1.11,
+   "share_that_raise_wait": 0.065
+  }
+ ],
+ "guard": {
+  "threshold_x_budget": 2.5,
+  "false_flag_rate_honest": 0.0047,
+  "catch_rate_inflated": 1.0
+ },
+ "n_rows": 14993,
+ "n_rescuers": 5595,
+ "cv": "StratifiedGroupKFold(5) by RescuerID"
+}

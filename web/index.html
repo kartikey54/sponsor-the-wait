@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sponsor the Wait</title>
+<meta name="description" content="Fund the days a rescue pet waits for a home. A small model estimates the wait and the care budget, right in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#" data-view="feed"><span class="paw">&#128062;</span> Sponsor the Wait</a>
+  <nav>
+    <a href="#" data-view="feed" class="on">Donate</a>
+    <a href="#" data-view="create">Start a campaign</a>
+    <a href="#" data-view="how">How it works</a>
+  </nav>
+</header>
+
+<main>
+  <section id="feed" class="view">
+    <div class="hero">
+      <h1>Some pets wait months for a home.<br>Help pay for the wait.</h1>
+      <p>Our model reads each listing and estimates how long the pet is likely to stay in care and what that costs. Pets most likely to wait longest come first. RM 5 buys about one day of food.</p>
+      <div class="filters">
+        <label><input type="radio" name="sp" value="0" checked> All</label>
+        <label><input type="radio" name="sp" value="1"> Dogs</label>
+        <label><input type="radio" name="sp" value="2"> Cats</label>
+        <label class="sort">Sort <select id="sort"><option value="need">Longest likely wait</option><option value="budget">Largest care budget</option><option value="name">Name</option></select></label>
+      </div>
+    </div>
+    <div id="cards" class="cards"></div>
+    <p class="fine">Pets shown are made-up examples (the model was trained on the PetFinder.my Kaggle dataset). Donations in this demo are simulated; no money moves.</p>
+  </section>
+
+  <section id="create" class="view hidden">
+    <h1>Start a campaign for a pet in your care</h1>
+    <p class="lead">Fill in what you know. The estimate updates as you type and never leaves your device.</p>
+    <div class="two">
+      <form id="pet" autocomplete="off">
+        <div class="row">
+          <label>Name <input name="Name" value="Mochi" maxlength="40"></label>
+          <label>Species <select name="Type"><option value="1">Dog</option><option value="2" selected>Cat</option></select></label>
+        </div>
+        <div class="row">
+          <label>Age (months) <input name="Age" type="number" min="0" max="255" value="14"></label>
+          <label>Number of pets in listing <input name="Quantity" type="number" min="1" max="20" value="1"></label>
+        </div>
+        <div class="row">
+          <label>Breed <select name="Breed1"></select></label>
+          <label>Gender <select name="Gender"><option value="1">Male</option><option value="2" selected>Female</option><option value="3">Mixed group</option></select></label>
+        </div>
+        <div class="row">
+          <label>Size when grown <select name="MaturitySize"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option></select></label>
+          <label>Fur <select name="FurLength"><option value="1" selected>Short</option><option value="2">Medium</option><option value="3">Long</option></select></label>
+        </div>
+        <div class="row">
+          <label>Main colour <select name="Color1"></select></label>
+          <label>State <select name="State"></select></label>
+        </div>
+        <div class="row three">
+          <label>Vaccinated <select name="Vaccinated"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></label>
+          <label>Dewormed <select name="Dewormed"><option value="1" selected>Yes</option><option value="2">No</option><option value="3">Not sure</option></select></label>
+          <label>Spayed / neutered <select name="Sterilized"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></label>
+        </div>
+        <div class="row three">
+          <label>Health <select name="Health"><option value="1" selected>Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
+          <label>Photos <input name="PhotoAmt" type="number" min="0" max="30" value="1"></label>
+          <label>Videos <input name="VideoAmt" type="number" min="0" max="10" value="0"></label>
+        </div>
+        <div class="row">
+          <label>Adoption fee (RM) <input name="Fee" type="number" min="0" max="3000" value="0"></label>
+          <label>Pets you have listed before <input name="rescuer_listings" type="number" min="1" max="2000" value="1"></label>
+        </div>
+        <label>Description <textarea name="Description" rows="4" maxlength="3000">Mochi is a shy tabby who loves sunny windows. Found near a market, now healthy and litter trained.</textarea></label>
+        <details class="costs"><summary>Daily care cost assumptions (edit to match your shelter)</summary>
+          <div class="row three">
+            <label>Dog, RM/day <input id="dailyDog" type="number" min="1" max="100" value="6"></label>
+            <label>Cat, RM/day <input id="dailyCat" type="number" min="1" max="100" value="4"></label>
+            <label>One-off vet check, RM <input id="vetOnce" type="number" min="0" max="5000" value="150"></label>
+          </div>
+        </details>
+      </form>
+      <aside id="estimate" class="panel"></aside>
+    </div>
+  </section>
+
+  <section id="campaign" class="view hidden"></section>
+
+  <section id="how" class="view hidden prose">
+    <h1>How it works</h1>
+    <ol>
+      <li><b>Predict the wait.</b> A gradient-boosted tree model trained on 14,993 PetFinder.my listings estimates how long a pet is likely to stay in care, from details a rescuer already knows. It is validated so that no rescuer appears in both training and test data.</li>
+      <li><b>Turn it into a budget.</b> Estimated days x daily food and care cost, plus one vet check. That is the campaign goal. Rescuers can edit the cost assumptions.</li>
+      <li><b>Guard the goal.</b> A goal more than 2.5x the estimate is held for a quick human check. Honest goals pass, padded ones do not.</li>
+      <li><b>Show who needs it most.</b> Donors see pets most likely to wait longest first, so money reaches the animals who need it most.</li>
+      <li><b>Shorten the wait.</b> Rescuers see listing fixes (more photos, fuller description, a video) the model links with shorter waits, and the care money each could save.</li>
+    </ol>
+    <h2>Costs</h2>
+    <p>Static files only. The model (about 210 KB) runs in your browser. No server, no database, no paid AI calls. Campaign details live in the share link itself.</p>
+    <h2>Limits</h2>
+    <p>The model finds patterns, not causes. It ranks well (AUC 0.77 for a 100+ day wait) but single-pet estimates are rough: typical error is about a month. Payments and the rescuer check are simulated in this demo; in production they would use PetFinder.my's existing donation gateway.</p>
+    <p><a href="https://github.com/kartikey54/sponsor-the-wait">Source code</a></p>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

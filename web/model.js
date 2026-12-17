@@ -1,0 +1,187 @@
+// Sponsor the Wait: browser-side model and fundraising math. No network calls, no dependencies.
+(function (root) {
+  "use strict";
+
+  const TOKEN_RE = /[a-z]+/g;
+
+  function tokens(text) {
+    return new Set(String(text || "").toLowerCase().match(TOKEN_RE) || []);
+  }
+
+  function textScore(model, text) {
+    const t = model.text;
+    if (!t._idx) t._idx = new Map(t.vocab.map((w, i) => [w, i]));
+    let s = t.intercept;
+    for (const w of tokens(text)) {
+      const j = t._idx.get(w);
+      if (j !== undefined) s += t.coef[j];
+    }
+    return s;
+  }
+
+  function treeValue(tree, x) {
+    let n = 0;
+    while (tree.l[n] !== -1) {
+      n = x[tree.f[n]] <= tree.t[n] ? tree.l[n] : tree.r[n];
+    }
+    return tree.v[n];
+  }
+
+  // x: array of numbers in model.features order. Returns 5 class probabilities.
+  function predictProba(model, x) {
+    const raw = model.init.slice();
+    for (const stage of model.trees) {
+      for (let k = 0; k < stage.length; k++) raw[k] += model.lr * treeValue(stage[k], x);
+    }
+    const m = Math.max(...raw);
+    const e = raw.map((r) => Math.exp(r - m));
+    const z = e.reduce((a, b) => a + b, 0);
+    return e.map((v) => v / z);
+  }
+
+  function num(v, d) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : d;
+  }
+
+  // pet: plain object with PetFinder-style fields + Description. Missing values get safe defaults.
+  function featurize(model, pet) {
+    const breed1 = num(pet.Breed1, 307);
+    const breed2 = num(pet.Breed2, 0);
+    const desc = String(pet.Description || "");
+    const name = String(pet.Name || "").trim();
+    const f = {
+      Type: num(pet.Type, 1) === 2 ? 2 : 1,
+      Age: Math.min(Math.max(num(pet.Age, 3), 0), 255),
+      Breed1: breed1,
+      is_mixed: breed1 === 307 || (breed2 !== 0 && breed2 !== breed1) ? 1 : 0,
+      Gender: num(pet.Gender, 1),
+      Color1: num(pet.Color1, 1),
+      Color2: num(pet.Color2, 0),
+      MaturitySize: num(pet.MaturitySize, 2),
+      FurLength: num(pet.FurLength, 1),
+      Vaccinated: num(pet.Vaccinated, 3),
+      Dewormed: num(pet.Dewormed, 3),
+      Sterilized: num(pet.Sterilized, 3),
+      Health: num(pet.Health, 1),
+      Quantity: Math.min(Math.max(num(pet.Quantity, 1), 1), 20),
+      Fee: Math.min(Math.max(num(pet.Fee, 0), 0), 3000),
+      State: num(pet.State, 41326),
+      VideoAmt: Math.min(Math.max(num(pet.VideoAmt, 0), 0), 10),
+      PhotoAmt: Math.min(Math.max(num(pet.PhotoAmt, 0), 0), 30),
+      desc_words: desc.split(/\s+/).filter(Boolean).length,
+      has_name: name.length > 0 && !/no name/i.test(name) ? 1 : 0,
+      rescuer_listings: Math.max(num(pet.rescuer_listings, 1), 1),
+      text_score: textScore(model, desc),
+    };
+    return model.features.map((k) => f[k]);
+  }
+
+  function expectedDays(model, P) {
+    return P.reduce((s, p, k) => s + p * model.class_days[k], 0);
+  }
+
+  function speedClass(model, days) {
+    let c = 0;
+    for (const cut of model.cuts) if (days > cut) c++;
+    return c;
+  }
+
+  const CLASS_LABEL = ["same day", "within a week", "within a month", "1 to 3 months", "100+ days"];
+  function waitLabel(days) {
+    if (days < 10) return "about a week";
+    if (days < 35) return "a few weeks";
+    if (days < 70) return "1 to 2 months";
+    return "2 months or more";
+  }
+
+  // Care budget: predicted days x daily cost x pets, plus a one-off vet check. All inputs editable in the UI.
+  function careBudget(days, opts) {
+    const o = Object.assign({ dailyDog: 6, dailyCat: 4, vetOnce: 150, type: 1, quantity: 1 }, opts || {});
+    const q = Math.min(Math.max(o.quantity || 1, 1), 5);
+    const daily = (o.type === 2 ? o.dailyCat : o.dailyDog) * q;
+    return Math.round(days * daily + o.vetOnce);
+  }
+
+  // Goal guard: goals far above the model's budget are held for a human check.
+  function goalCheck(model, goal, budget) {
+    const g = num(goal, 0);
+    if (!(g > 0)) return { ok: false, reason: "Enter a goal above RM 0." };
+    if (g > model.guard * budget)
+      return { ok: false, reason: `Goal is more than ${model.guard}x the estimated care budget (RM ${budget}). It will be held for a quick check before going live.` };
+    return { ok: true, reason: "Goal is in line with the estimated care budget." };
+  }
+
+  // Suggestions the model agrees with: only fixes a rescuer can make today, kept only if they lower the wait.
+  const FIXES = [
+    { key: "photos", label: "Add photos (at least 5)", apply: (p) => Object.assign({}, p, { PhotoAmt: Math.max(num(p.PhotoAmt, 0), 5) }) },
+    { key: "desc", label: "Write a fuller description (80+ words: personality, habits, who they suit)",
+      apply: (p) => { const w = String(p.Description || "").split(/\s+/).filter(Boolean).length; return w >= 80 ? p : Object.assign({}, p, { Description: String(p.Description || "") + " " + "x ".repeat(80 - w) }); } },
+    { key: "video", label: "Add a short video", apply: (p) => Object.assign({}, p, { VideoAmt: Math.max(num(p.VideoAmt, 0), 1) }) },
+    { key: "name", label: "Give them a name", apply: (p) => (String(p.Name || "").trim() ? p : Object.assign({}, p, { Name: "Buddy" })) },
+  ];
+
+  function analyse(model, pet, opts) {
+    const P = predictProba(model, featurize(model, pet));
+    const days = expectedDays(model, P);
+    const budget = careBudget(days, Object.assign({ type: num(pet.Type, 1), quantity: num(pet.Quantity, 1) }, opts));
+    const fixes = [];
+    for (const fx of FIXES) {
+      const p2 = fx.apply(pet);
+      if (p2 === pet) continue;
+      const P2 = predictProba(model, featurize(model, p2));
+      const d2 = expectedDays(model, P2);
+      const saved = days - d2;
+      if (saved >= 1) {
+        const b2 = careBudget(d2, Object.assign({ type: num(pet.Type, 1), quantity: num(pet.Quantity, 1) }, opts));
+        fixes.push({ key: fx.key, label: fx.label, daysSaved: Math.round(saved), rmSaved: budget - b2 });
+      }
+    }
+    fixes.sort((a, b) => b.daysSaved - a.daysSaved);
+    return { P, pLong: P[4], days, cls: speedClass(model, days), label: waitLabel(days), budget, fixes };
+  }
+
+  // Campaign state lives in the share link (no database). Base64url JSON with a short checksum.
+  function checksum(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36).slice(0, 5);
+  }
+  function b64e(s) {
+    const b = typeof Buffer !== "undefined" ? Buffer.from(s, "utf8").toString("base64") : btoa(unescape(encodeURIComponent(s)));
+    return b.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64d(s) {
+    const t = s.replace(/-/g, "+").replace(/_/g, "/");
+    return typeof Buffer !== "undefined" ? Buffer.from(t, "base64").toString("utf8") : decodeURIComponent(escape(atob(t)));
+  }
+  function encodeCampaign(c) {
+    const s = JSON.stringify(c);
+    return b64e(s) + "." + checksum(s);
+  }
+  function decodeCampaign(token) {
+    try {
+      const [body, sum] = String(token).split(".");
+      const s = b64d(body);
+      if (checksum(s) !== sum) return null;
+      const c = JSON.parse(s);
+      return c && typeof c === "object" ? c : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Simple client-side bot signals for the simulated donate form (the payment processor does the real fraud checks).
+  function botSignals(ev) {
+    const reasons = [];
+    if (ev.honeypot) reasons.push("hidden field filled");
+    if (ev.msOnPage < 2500) reasons.push("submitted too fast");
+    if (ev.donationsLastMinute >= 3) reasons.push("too many donations in a minute");
+    return { bot: reasons.length > 0, reasons };
+  }
+
+  const api = { tokens, textScore, predictProba, featurize, expectedDays, speedClass, careBudget, goalCheck, analyse,
+    encodeCampaign, decodeCampaign, botSignals, waitLabel, CLASS_LABEL };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.STW = api;
+})(typeof window !== "undefined" ? window : globalThis);

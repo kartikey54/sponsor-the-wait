@@ -1,0 +1,13 @@
+{
+  "id": "kartikey54sharma/sponsor-the-wait-adoption-wait-model",
+  "title": "Sponsor the Wait: adoption-wait model",
+  "code_file": "sponsor-the-wait.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": false,
+  "enable_internet": false,
+  "competition_sources": ["petfinder-ai-fur-good"],
+  "dataset_sources": [],
+  "kernel_sources": []
+}
