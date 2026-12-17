@@ -124,7 +124,7 @@
     const pLong = x ? x.a.pLong : camp ? camp.a.pLong : 0;
     const type = x ? x.p.Type : camp ? Number(camp.c.pet.Type) : 1;
     const name = x ? x.p.Name : camp ? camp.c.pet.Name || "this pet" : "this pet";
-    const match = STW.sponsorMatch(pLong, amt, poolLeft());
+    const match = camp && camp.pay && !STW.knownGateway(camp.pay) ? 0 : STW.sponsorMatch(pLong, amt, poolLeft());
     record(id, amt, match, monthly);
     const days = STW.careDays(amt + match, type, camp ? camp.costs : undefined);
     const d = days >= 1.5 ? `${Math.round(days)} days` : "about a day";
@@ -175,7 +175,7 @@
       <div class="stat"><span>${rm(a.budget)}</span> estimated care budget</div>
       <h3>Listing fixes</h3>${fixes}
       ${editable ? `<h3>Campaign goal</h3>
-      <label class="goalin">Goal (RM) <input id="goal" type="number" min="10" value="${Math.min(a.budget, STW.goalCheck(model, a.budget, a.budget, a.refBudget).max || a.budget)}"></label>
+      <label class="goalin">Goal (RM) <input id="goal" type="number" min="10" value="${Math.min(a.budget, STW.goalCheck(model, a.budget, a.budget, a.refBudget, p.Quantity).max || a.budget)}"></label>
       <p id="guard" class="guard"></p>
       <button id="publish" class="primary">Create share link</button>
       <p class="fine">Model estimates are rough (typical error about a month). Use them as a starting point.</p>` : ""}`;
@@ -185,7 +185,7 @@
     const a = STW.analyse(model, p, costOpts());
     $("#estimate").innerHTML = estimateHTML(p, a, true);
     const check = () => {
-      const g = STW.goalCheck(model, $("#goal").value, a.budget, a.refBudget);
+      const g = STW.goalCheck(model, $("#goal").value, a.budget, a.refBudget, p.Quantity);
       $("#guard").textContent = g.reason;
       $("#guard").className = "guard " + (g.ok ? "good" : "warn");
       return g;
@@ -219,11 +219,11 @@
     const clamp = (n, d, lo, hi) => (Number.isFinite(Number(n)) ? Math.min(Math.max(Number(n), lo), hi) : d);
     const costs = { dailyDog: clamp(cc.dailyDog, 6, 1, 30), dailyCat: clamp(cc.dailyCat, 4, 1, 30), vetOnce: clamp(cc.vetOnce, 150, 0, 1000) };
     const a = STW.analyse(model, c.pet, costs);
-    c.held = !STW.goalCheck(model, c.goal, a.budget, a.refBudget).ok;
+    c.held = !STW.goalCheck(model, c.goal, a.budget, a.refBudget, c.pet.Quantity).ok;
     const pay = STW.safePayLink(c.pay);
     currentCampaign = { c, a, costs, pay };
     const got = raised(c.id);
-    const matched = STW.sponsorMatch(a.pLong, 1, poolLeft()) > 0;
+    const matched = STW.sponsorMatch(a.pLong, 1, poolLeft()) > 0 && (!pay || STW.knownGateway(pay)); // no match for unverified pages
     const daily = Number(c.pet.Type) === 2 ? costs.dailyCat : costs.dailyDog;
     const msg = `${c.pet.Name || "This pet"} will likely wait ${a.label} for a home. RM ${Math.round(daily * 2)} pays for 2 days of care.`;
     const pct = Math.min(100, Math.round((100 * got) / Math.max(c.goal, 1)));
@@ -251,8 +251,8 @@
       .then((j) => {
         const el = $("#campaign .kicker");
         if (!el || $("#campaign .verify")) return;
-        if (j.valid && !j.held) { el.insertAdjacentHTML("afterend", `<p class="guard good verify">Server-checked: goal is within ${2.5}x the model's care budget (RM ${j.budget}). Signed link.</p>`); return; }
-        el.insertAdjacentHTML("afterend", `<p class="guard warn verify">${j.valid ? "This goal is held for a quick check." : "This link was changed after it was signed, so donations are held until the rescuer shares a fresh link."}</p>`);
+        if (j.valid && !j.held) { el.insertAdjacentHTML("afterend", `<p class="guard good verify">Server-checked: goal is under the guard limit of RM ${j.maxGoal}. Signed link.</p>`); return; }
+        el.insertAdjacentHTML("afterend", `<p class="guard warn verify">${j.valid ? "This goal is held for a quick check." : (sig ? "This link was changed after it was signed" : "This link is not signed") + ", so donations are held until the rescuer shares a fresh link."}</p>`);
         document.querySelectorAll("#campaign .give button").forEach((b) => (b.disabled = true));
       })
       .catch(() => {});
@@ -264,7 +264,7 @@
       const [tok, sig] = h.slice(2).split("&s=");
       renderCampaign(tok);
       show("campaign");
-      if (sig) verifyLink(tok, sig);
+      verifyLink(tok, sig || ""); // on the Workers host an unsigned link is held; on a static mirror there is no /api
       return;
     }
     const v = ["feed", "create", "how"].includes(h) ? h : "feed";

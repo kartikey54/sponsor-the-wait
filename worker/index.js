@@ -48,7 +48,7 @@ function cleanCosts(cc) {
 function review(c) {
   const costs = cleanCosts(c.costs);
   const a = STW.analyse(model, c.pet, costs);
-  const g = STW.goalCheck(model, c.goal, a.budget, a.refBudget);
+  const g = STW.goalCheck(model, c.goal, a.budget, a.refBudget, c.pet.Quantity);
   return { held: !g.ok, budget: a.budget, maxGoal: g.max, pLong: Math.round(a.pLong * 1000) / 1000, days: Math.round(a.days), reason: g.reason };
 }
 

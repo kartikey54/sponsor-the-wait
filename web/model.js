@@ -114,10 +114,12 @@
     const r = num(refBudget, b);
     return Math.min(b, Math.round(COST_LIFT * r));
   }
-  function goalCheck(model, goal, budget, refBudget) {
+  function goalCheck(model, goal, budget, refBudget, quantity) {
     const g = num(goal, 0);
     const base = guardBase(budget, refBudget === undefined ? budget : refBudget);
     if (!(g >= 10)) return { ok: false, max: Math.floor(model.guard * base), reason: "Enter a goal of at least RM 10." };
+    // Several pets multiply the budget, so multi-pet campaigns always get a quick human check.
+    if (num(quantity, 1) > 1) return { ok: false, max: Math.floor(model.guard * base), reason: "Campaigns for more than one pet are checked by a person before going live." };
     if (g > model.guard * base) {
       const capped = base < num(budget, 0) ? ` Custom daily costs count up to ${COST_LIFT}x the defaults; above that, a receipt is needed.` : "";
       return { ok: false, max: Math.floor(model.guard * base), reason: `Goal is more than ${model.guard}x the estimated care budget (RM ${base}). It will be held for a quick check before going live.${capped}` };
@@ -158,7 +160,7 @@
     const u = safePayLink(url);
     if (!u) return false;
     const h = new URL(u).hostname.toLowerCase();
-    return GATEWAYS.some((g) => h === g || h.endsWith("." + g));
+    return GATEWAYS.some((g) => h === g || h === "www." + g); // exact hosts only: no look-alike subdomains
   }
 
   // Suggestions the model agrees with: only fixes a rescuer can make today, kept only if they lower the wait.

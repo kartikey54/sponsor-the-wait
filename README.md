@@ -114,7 +114,7 @@ Donations go straight to the rescuer or shelter through a payment link (PetFinde
 | API latency from Toronto | 33 ms median, 105 ms p95 |
 | **Cost** | **US$0**; at Workers Paid rates (US$0.30 per million requests, US$0.02 per million CPU ms) about US$0.0002 |
 
-At this mix the free plan covers about 200,000 visitors a day. Past the daily limit the API returns 429, the app falls back to unsigned links, and static pages keep loading.
+At this mix the free plan covers about 200,000 visitors a day. Past the daily limit the API returns 429: new links are unsigned and held for a check, and static pages keep loading.
 
 ## Run it
 

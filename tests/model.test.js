@@ -112,3 +112,10 @@ test("goal guard: tiny goals are rejected and the suggested goal always passes t
   const suggested = Math.min(a.budget, STW.goalCheck(model, a.budget, a.budget, a.refBudget).max);
   assert.ok(STW.goalCheck(model, suggested, a.budget, a.refBudget).ok);
 });
+
+test("look-alike gateway subdomains and multi-pet campaigns are not trusted", () => {
+  assert.ok(!STW.knownGateway("https://attacker.toyyibpay.com/mine"));
+  assert.ok(STW.knownGateway("https://www.toyyibpay.com/abc"));
+  assert.ok(STW.goalCheck(model, 300, 500, 500, 1).ok);
+  assert.ok(!STW.goalCheck(model, 300, 500, 500, 3).ok);
+});
