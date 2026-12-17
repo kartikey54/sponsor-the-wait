@@ -16,7 +16,8 @@ Sponsor the Wait turns that wait into a clear, fair fundraising ask.
 
 Pets, pictures, earlier gifts and the sponsor pool in the demo are made up. Pet pictures are drawings.
 
-Live demo: https://kartikey54.github.io/sponsor-the-wait/
+Live demo (Cloudflare Workers, signed links): https://sponsor-the-wait.sharmakartikey54.workers.dev/
+Mirror (GitHub Pages, static only): https://kartikey54.github.io/sponsor-the-wait/
 Kaggle notebook: https://www.kaggle.com/code/kartikey54sharma/sponsor-the-wait-adoption-wait-model
 
 ## Try it in 60 seconds
@@ -77,16 +78,43 @@ Validation is 5-fold cross-validation **grouped by rescuer**, so no rescuer appe
 |---|---|---|---|
 | Predict class shares | 0.50 | 0.00 | 41.0 |
 | Hand rule (no photo or age over 2 years) | n/a | 0.07 | 41.1 |
-| Logistic regression | 0.69 | 0.26 | 38.9 |
-| **Gradient boosting + text score (shipped)** | **0.77** | **0.38** | **36.1** |
+| Logistic regression | 0.67 | 0.26 | 39.0 |
+| **Gradient boosting + text score (shipped)** | **0.75** | **0.37** | **36.5** |
+| Ablation, not shipped: + rescuer's total listings | 0.77 | 0.38 | 36.0 |
 
-The long-wait probability is calibrated within 6 points in every bin with 100+ listings. Full error analysis (by species, age, photo count and rescuer size) is in the notebook.
+Across folds the long-wait AUC is 0.754 +/- 0.014. The ablation row adds how many listings the rescuer has in the whole dataset: it is the strongest single input, but it counts listings posted later (future information that grouped CV cannot catch) and would be self-reported in the app, so we dropped it and accept the lower score.
+
+- **Does the feed put the right pets first?** Of the pets the model ranks in its top 10%, 65% really waited 100+ days (top 20%: 58%), against 28% overall.
+- **Calibration:** the long-wait probability is within 2 points of the observed rate in every bin with 1,000+ listings, and within 5 points in every bin (worst: 0.74 predicted, 0.70 observed).
+- **Listing fixes** are checked on held-out rows with the fold model that did not see them: 5+ photos lowers the predicted wait by 3.6 days on average (raising it for 4%), a video by 1.7, an 80+ distinct-word description by 1.7. `desc_words` counts distinct words, so filler text does not help.
+- **Budget sensitivity:** if the 100+ day class means 100 days instead of 120, the median budget falls 9%; at 180 days it rises 29%. The feed ranking does not change.
+- Tried and not shipped: extra features (non-ASCII share, second breed, photos per pet) and bigger trees gave no gain (AUC within 0.001).
+
+Full error analysis (by species, age, photo count and rescuer size) is in the notebook.
 
 One honest finding: vaccinated and spayed pets *look* slower to adopt in this data. They are also much older (median 7 and 12 months, against 2 months for unvaccinated and unspayed pets), and older pets wait longer. The app does not suggest those as "fixes". It only suggests changes the model links with shorter waits.
 
 ## Where the money goes
 
 Donations go straight to the rescuer or shelter through a payment link (PetFinder.my's donation gateway, or a shelter's own). The app never holds money. In this demo, payments, rescuer verification and sponsor matching are **simulated**; donations are stored only in your browser.
+
+## Cost, measured on Cloudflare Workers (free plan)
+
+`wrangler.toml` deploys `web/` as Workers static assets (free and unmetered) plus a small Worker (`worker/index.js`) for two calls: `/api/campaign` re-scores the pet with the same `model.js`, applies the goal guard server-side and signs the link with HMAC-SHA256; `/api/verify` checks a link. A goal edited in a signed link fails verification and donations stay held. Campaign creation is rate limited to 20 a minute per IP.
+
+`bench/load.mjs` sent 1,000 simulated visitors (every static file, 40% open a signed campaign, 10% create one). Worker CPU time comes from the Cloudflare GraphQL analytics API (`bench/cf_analytics.py`). Raw outputs: `bench/run-2026-12-17.json`, `bench/analytics-2026-12-17.json`.
+
+| Per 1,000 visitors | Measured |
+|---|---|
+| Static file requests (free, unmetered) | 7,000 |
+| Worker requests (free plan allows 100,000 a day) | 501 |
+| Worker CPU per request | 0.6 ms median, 2.3 ms p99 (free plan limit 10 ms) |
+| Data per first visit (brotli) | 64 KB |
+| Errors / rate-limited | 0 / 0 |
+| API latency from Toronto | 33 ms median, 105 ms p95 |
+| **Cost** | **US$0**; at Workers Paid rates (US$0.30 per million requests, US$0.02 per million CPU ms) about US$0.0002 |
+
+At this mix the free plan covers about 200,000 visitors a day. Past the daily limit the API returns 429, the app falls back to unsigned links, and static pages keep loading.
 
 ## Run it
 
@@ -96,7 +124,8 @@ python3 -m venv .venv && .venv/bin/pip install pandas scikit-learn pytest
 OUT_DIR=web/data .venv/bin/python ml/pipeline.py   # trains, validates, exports model.json (about 1 minute)
 .venv/bin/python -m pytest -q tests                # validation sanity checks
 node --test tests/*.test.js                         # browser model matches sklearn to 1e-5, edge cases
-cd web && python3 -m http.server 8000               # open http://localhost:8000
+npx wrangler dev                                    # app + signing API at http://localhost:8787
+npx wrangler deploy && node bench/load.mjs https://<your-worker>.workers.dev 1000
 ```
 
 ## Layout
@@ -109,7 +138,7 @@ cd web && python3 -m http.server 8000               # open http://localhost:8000
 
 - The model learns patterns, not causes. A single pet's estimate can be off by about a month.
 - Days for the "100+ days" class are set to 120 for budgeting, which is modest.
-- Share links carry a checksum that catches edits; production links should be signed by the server.
+- On the Workers deployment links are HMAC-signed; on the static mirror they carry only a checksum. Rescuer identity is not verified in the demo: on PetFinder.my only a listing's owner could start its campaign.
 - Data: the historical PetFinder.my Adoption Prediction dataset hosted on Kaggle. The app never queries the live PetFinder.my site.
 
 MIT licensed.

@@ -62,3 +62,4 @@ button.month{border-color:var(--accent2);color:var(--accent2)}button.month:hover
 .judge{background:#fff;border:1px solid var(--accent);border-radius:12px;padding:12px 16px;margin-bottom:18px}.judge ol{margin:6px 0 0}
 @media (max-width:800px){.impact{grid-template-columns:1fr 1fr}.give{flex-wrap:wrap}}
 .ph.camp{height:130px;border-radius:14px;margin-bottom:14px}
+.cost{border-collapse:collapse;margin:8px 0 12px;font-size:14px}.cost td,.cost th{border-bottom:1px solid #e5e1d8;padding:6px 12px 6px 0;text-align:left}

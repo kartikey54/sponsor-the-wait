@@ -18,75 +18,125 @@
   },
   {
    "model": "logistic regression",
-   "auc_long_wait": 0.6938,
-   "brier_long_wait": 0.1831,
-   "logloss_5class": 1.3984,
-   "mae_days": 38.94,
-   "qwk": 0.2576
+   "auc_long_wait": 0.6731,
+   "brier_long_wait": 0.1868,
+   "logloss_5class": 1.4126,
+   "mae_days": 39.0,
+   "qwk": 0.2578
   },
   {
    "model": "gradient boosting + text score (shipped)",
-   "auc_long_wait": 0.7735,
-   "brier_long_wait": 0.1633,
-   "logloss_5class": 1.342,
-   "mae_days": 36.05,
-   "qwk": 0.3788
+   "auc_long_wait": 0.7529,
+   "brier_long_wait": 0.1682,
+   "logloss_5class": 1.3609,
+   "mae_days": 36.48,
+   "qwk": 0.3711
+  }
+ ],
+ "ablation": {
+  "model": "ablation, NOT shipped: + rescuer_listings (leaky)",
+  "auc_long_wait": 0.7743,
+  "brier_long_wait": 0.163,
+  "logloss_5class": 1.3401,
+  "mae_days": 36.03,
+  "qwk": 0.3829
+ },
+ "feed_lift": [
+  {
+   "top_share": 0.1,
+   "observed_long_wait_rate": 0.649,
+   "base_rate": 0.28,
+   "lift": 2.32
+  },
+  {
+   "top_share": 0.2,
+   "observed_long_wait_rate": 0.575,
+   "base_rate": 0.28,
+   "lift": 2.06
+  },
+  {
+   "top_share": 0.3,
+   "observed_long_wait_rate": 0.52,
+   "base_rate": 0.28,
+   "lift": 1.86
+  }
+ ],
+ "class_days_sensitivity": [
+  {
+   "mapping": "shipped (120 for 100+ days)",
+   "median_expected_days": 48.4,
+   "median_change_vs_shipped": "+0%"
+  },
+  {
+   "mapping": "class 4 = 100 days",
+   "median_expected_days": 43.9,
+   "median_change_vs_shipped": "-9%"
+  },
+  {
+   "mapping": "class 4 = 180 days",
+   "median_expected_days": 62.2,
+   "median_change_vs_shipped": "+29%"
+  },
+  {
+   "mapping": "midpoints (1, 4, 19, 60, 150)",
+   "median_expected_days": 55.3,
+   "median_change_vs_shipped": "+14%"
   }
  ],
  "calibration": [
   {
    "bin": "0.0-0.1",
-   "n": 2945,
-   "predicted": 0.063,
-   "observed": 0.054
+   "n": 1803,
+   "predicted": 0.074,
+   "observed": 0.059
   },
   {
    "bin": "0.1-0.2",
-   "n": 3617,
-   "predicted": 0.148,
-   "observed": 0.144
+   "n": 4565,
+   "predicted": 0.149,
+   "observed": 0.139
   },
   {
    "bin": "0.2-0.3",
-   "n": 2682,
-   "predicted": 0.247,
-   "observed": 0.249
+   "n": 3018,
+   "predicted": 0.246,
+   "observed": 0.251
   },
   {
    "bin": "0.3-0.4",
-   "n": 1968,
-   "predicted": 0.349,
-   "observed": 0.366
+   "n": 1926,
+   "predicted": 0.348,
+   "observed": 0.348
   },
   {
    "bin": "0.4-0.5",
-   "n": 1392,
-   "predicted": 0.447,
-   "observed": 0.466
+   "n": 1439,
+   "predicted": 0.448,
+   "observed": 0.465
   },
   {
    "bin": "0.5-0.6",
-   "n": 1102,
-   "predicted": 0.547,
-   "observed": 0.567
+   "n": 1112,
+   "predicted": 0.549,
+   "observed": 0.538
   },
   {
    "bin": "0.6-0.7",
-   "n": 746,
-   "predicted": 0.647,
-   "observed": 0.622
+   "n": 736,
+   "predicted": 0.645,
+   "observed": 0.652
   },
   {
    "bin": "0.7-0.8",
-   "n": 424,
-   "predicted": 0.742,
-   "observed": 0.691
+   "n": 308,
+   "predicted": 0.739,
+   "observed": 0.695
   },
   {
    "bin": "0.8-0.9",
-   "n": 114,
-   "predicted": 0.841,
-   "observed": 0.833
+   "n": 83,
+   "predicted": 0.836,
+   "observed": 0.807
   }
  ],
  "slices": [
@@ -94,137 +144,137 @@
    "slice": "species=cat",
    "n": 6861,
    "long_wait_rate": 0.26,
-   "auc": 0.774,
-   "mae_days": 36.4
+   "auc": 0.742,
+   "mae_days": 37.1
   },
   {
    "slice": "species=dog",
    "n": 8132,
    "long_wait_rate": 0.297,
-   "auc": 0.773,
-   "mae_days": 35.8
+   "auc": 0.76,
+   "mae_days": 36.0
   },
   {
    "slice": "age=0-3m",
    "n": 7952,
    "long_wait_rate": 0.185,
-   "auc": 0.762,
-   "mae_days": 33.2
+   "auc": 0.711,
+   "mae_days": 33.8
   },
   {
    "slice": "age=4-12m",
    "n": 4259,
    "long_wait_rate": 0.381,
-   "auc": 0.721,
-   "mae_days": 39.4
+   "auc": 0.7,
+   "mae_days": 39.9
   },
   {
    "slice": "age=1-3y",
    "n": 1824,
    "long_wait_rate": 0.428,
-   "auc": 0.716,
-   "mae_days": 39.7
+   "auc": 0.728,
+   "mae_days": 39.6
   },
   {
    "slice": "age=3y+",
    "n": 958,
    "long_wait_rate": 0.34,
-   "auc": 0.767,
-   "mae_days": 37.5
+   "auc": 0.756,
+   "mae_days": 37.7
   },
   {
    "slice": "photos=0",
    "n": 341,
    "long_wait_rate": 0.625,
-   "auc": 0.731,
-   "mae_days": 39.8
+   "auc": 0.675,
+   "mae_days": 42.6
   },
   {
    "slice": "photos=1-2",
    "n": 5593,
    "long_wait_rate": 0.315,
-   "auc": 0.748,
-   "mae_days": 38.0
+   "auc": 0.731,
+   "mae_days": 38.4
   },
   {
    "slice": "photos=3-5",
    "n": 6539,
    "long_wait_rate": 0.269,
-   "auc": 0.776,
-   "mae_days": 36.1
+   "auc": 0.746,
+   "mae_days": 36.5
   },
   {
    "slice": "photos=6+",
    "n": 2520,
    "long_wait_rate": 0.185,
-   "auc": 0.766,
-   "mae_days": 31.3
+   "auc": 0.762,
+   "mae_days": 31.4
   },
   {
    "slice": "rescuer=1 listing",
    "n": 3783,
    "long_wait_rate": 0.437,
-   "auc": 0.722,
-   "mae_days": 41.7
+   "auc": 0.714,
+   "mae_days": 42.4
   },
   {
    "slice": "rescuer=2-5",
    "n": 3836,
    "long_wait_rate": 0.302,
-   "auc": 0.724,
-   "mae_days": 38.5
+   "auc": 0.716,
+   "mae_days": 38.7
   },
   {
    "slice": "rescuer=6-50",
    "n": 4892,
    "long_wait_rate": 0.216,
-   "auc": 0.765,
-   "mae_days": 33.4
+   "auc": 0.761,
+   "mae_days": 34.1
   },
   {
    "slice": "rescuer=50+",
    "n": 2482,
    "long_wait_rate": 0.133,
-   "auc": 0.767,
-   "mae_days": 29.0
+   "auc": 0.815,
+   "mae_days": 28.8
   }
  ],
  "fixes": [
   {
    "fix": "photos to 5",
    "rows_affected": 10326,
-   "mean_days_change": -2.64,
-   "share_that_raise_wait": 0.074
+   "mean_days_change": -3.6,
+   "share_that_raise_wait": 0.04
   },
   {
    "fix": "vaccinated",
    "rows_affected": 9095,
-   "mean_days_change": 1.14,
-   "share_that_raise_wait": 0.733
+   "mean_days_change": 1.31,
+   "share_that_raise_wait": 0.748
   },
   {
    "fix": "dewormed",
    "rows_affected": 6596,
-   "mean_days_change": 0.55,
-   "share_that_raise_wait": 0.341
+   "mean_days_change": -0.12,
+   "share_that_raise_wait": 0.238
   },
   {
    "fix": "sterilised",
    "rows_affected": 11892,
-   "mean_days_change": 6.4,
-   "share_that_raise_wait": 0.944
+   "mean_days_change": 6.72,
+   "share_that_raise_wait": 0.914
   },
   {
    "fix": "description 80+ words",
-   "rows_affected": 11164,
-   "mean_days_change": -2.36,
-   "share_that_raise_wait": 0.087
+   "rows_affected": 12987,
+   "mean_days_change": -1.69,
+   "share_that_raise_wait": 0.132
   },
   {
    "fix": "add a video",
    "rows_affected": 14419,
-   "mean_days_change": -1.11,
-   "share_that_raise_wait": 0.065
+   "mean_days_change": -1.74,
+   "share_that_raise_wait": 0.032
   }
  ],
  "guard": {

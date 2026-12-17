@@ -74,7 +74,7 @@ test("raising daily costs cannot unlock a padded goal", () => {
   assert.strictEqual(STW.goalCheck(model, 10 * honest.budget, padded.budget, padded.refBudget).ok, false);
   // the most custom costs can lift the ceiling is 1.5x
   const max = STW.goalCheck(model, 1, padded.budget, padded.refBudget).max;
-  assert.ok(max <= Math.ceil(2.5 * 1.5 * honest.budget));
+  assert.ok(max <= Math.ceil(2.5 * (1.5 * honest.budget + 0.5))); // +0.5: the guard base is rounded to whole ringgit
   // modest custom costs still work normally
   const mild = STW.analyse(model, bruno, { dailyDog: 7 });
   assert.strictEqual(STW.goalCheck(model, mild.budget, mild.budget, mild.refBudget).ok, true);

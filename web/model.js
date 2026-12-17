@@ -45,7 +45,8 @@
   }
 
   // pet: plain object with PetFinder-style fields + Description. Missing values get safe defaults.
-  function featurize(model, pet) {
+  // over: optional feature overrides used only by the what-if fixes (never read from a campaign link).
+  function featurize(model, pet, over) {
     const breed1 = num(pet.Breed1, 307);
     const breed2 = num(pet.Breed2, 0);
     const desc = String(pet.Description || "");
@@ -69,11 +70,11 @@
       State: num(pet.State, 41326),
       VideoAmt: Math.min(Math.max(num(pet.VideoAmt, 0), 0), 10),
       PhotoAmt: Math.min(Math.max(num(pet.PhotoAmt, 0), 0), 30),
-      desc_words: desc.split(/\s+/).filter(Boolean).length,
+      desc_words: [...tokens(desc)].filter((w) => w.length > 1).length, // distinct real words, so filler does not count
       has_name: name.length > 0 && !/no name/i.test(name) ? 1 : 0,
-      rescuer_listings: Math.max(num(pet.rescuer_listings, 1), 1),
       text_score: textScore(model, desc),
     };
+    if (over) for (const k of Object.keys(over)) if (k in f) f[k] = Math.max(f[k], over[k]);
     return model.features.map((k) => f[k]);
   }
 
@@ -162,10 +163,9 @@
 
   // Suggestions the model agrees with: only fixes a rescuer can make today, kept only if they lower the wait.
   const FIXES = [
-    { key: "photos", label: "Add photos (at least 5)", apply: (p) => Object.assign({}, p, { PhotoAmt: Math.max(num(p.PhotoAmt, 0), 5) }) },
-    { key: "desc", label: "Write a fuller description (80+ words: personality, habits, who they suit)",
-      apply: (p) => { const w = String(p.Description || "").split(/\s+/).filter(Boolean).length; return w >= 80 ? p : Object.assign({}, p, { Description: String(p.Description || "") + " " + "x ".repeat(80 - w) }); } },
-    { key: "video", label: "Add a short video", apply: (p) => Object.assign({}, p, { VideoAmt: Math.max(num(p.VideoAmt, 0), 1) }) },
+    { key: "photos", label: "Add photos (at least 5)", over: { PhotoAmt: 5 } },
+    { key: "desc", label: "Write a fuller description (80+ different words: personality, habits, who they suit)", over: { desc_words: 80 } },
+    { key: "video", label: "Add a short video", over: { VideoAmt: 1 } },
   ];
 
   function analyse(model, pet, opts) {
@@ -173,10 +173,11 @@
     const days = expectedDays(model, P);
     const budget = careBudget(days, Object.assign({ type: num(pet.Type, 1), quantity: num(pet.Quantity, 1) }, opts));
     const fixes = [];
+    const x0 = featurize(model, pet);
     for (const fx of FIXES) {
-      const p2 = fx.apply(pet);
-      if (p2 === pet) continue;
-      const P2 = predictProba(model, featurize(model, p2));
+      const x2 = featurize(model, pet, fx.over);
+      if (x2.every((v, i) => v === x0[i])) continue;
+      const P2 = predictProba(model, x2);
       const d2 = expectedDays(model, P2);
       const saved = days - d2;
       if (saved >= 1) {

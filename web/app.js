@@ -78,9 +78,9 @@
     const days = scored.reduce((s, x) => s + STW.careDays(totalRaised(x), x.p.Type), 0);
     const mine = Object.entries(ledger());
     const myDays = mine.reduce((s, [id, ds]) => s + ds.reduce((t, d) => t + STW.careDays(d.amount + (d.match || 0), (byId[id] || { p: { Type: 1 } }).p.Type), 0), 0);
-    $("#impact").innerHTML = `<div><b>${rm(all)}</b><span>raised across these pets</span></div>
+    $("#impact").innerHTML = `<div><b>${rm(all)}</b><span>raised across these pets (demo data)</span></div>
       <div><b>${Math.round(days).toLocaleString("en-MY")}</b><span>days of care funded</span></div>
-      <div><b>${rm(poolLeft())}</b><span>left in the sponsor match pool</span></div>
+      <div><b>${rm(poolLeft())}</b><span>left in the sponsor match pool (demo)</span></div>
       <div class="you"><b>${Math.round(myDays)}</b><span>${myDays ? `days of care you funded for ${mine.length} pet${mine.length === 1 ? "" : "s"}` : "days of care you funded so far"}</span></div>`;
   }
 

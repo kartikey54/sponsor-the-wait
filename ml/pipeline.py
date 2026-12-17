@@ -55,16 +55,25 @@ print(df.AdoptionSpeed.value_counts(normalize=True).sort_index().round(3))
 
 # %% [markdown]
 # ## Features
-# Only fields a rescuer can type into a form. No photo pixels (a photo count is used), no external calls.
+# Only fields a rescuer can type into a form about this one pet. No photo pixels (a photo count is used), no external calls.
 # Text: a tiny bag-of-words logistic model scores the description; its out-of-fold score is a feature.
+#
+# Not shipped: `rescuer_listings` (how many listings the rescuer has in the whole dataset). It is the single strongest
+# input, but it counts listings posted *after* this one (future information that grouped CV cannot catch), and in the
+# app it would be self-reported, so a rescuer could move the budget by typing a different number. We report it only
+# as an ablation row below.
+#
+# `desc_words` counts *distinct* real words (2+ letters), so padding a description with repeated filler does not
+# lower the predicted wait.
 
 # %%
 TOKEN_RE = re.compile(r"[a-z]+")
 FEATURES = [
     "Type", "Age", "Breed1", "is_mixed", "Gender", "Color1", "Color2", "MaturitySize", "FurLength",
     "Vaccinated", "Dewormed", "Sterilized", "Health", "Quantity", "Fee", "State", "VideoAmt", "PhotoAmt",
-    "desc_words", "has_name", "rescuer_listings", "text_score",
+    "desc_words", "has_name", "text_score",
 ]
+ABLATION = FEATURES + ["rescuer_listings"]  # leaky, reported only for comparison
 
 
 def tokens(text):
@@ -77,7 +86,7 @@ def base_features(d):
               "Dewormed", "Sterilized", "Health", "Quantity", "Fee", "State", "VideoAmt", "PhotoAmt"]:
         f[c] = d[c].astype(float)
     f["is_mixed"] = ((d.Breed1 == 307) | ((d.Breed2 != 0) & (d.Breed2 != d.Breed1))).astype(float)
-    f["desc_words"] = d.Description.fillna("").map(lambda s: len(str(s).split())).astype(float)
+    f["desc_words"] = d.Description.fillna("").map(lambda s: len([w for w in tokens(s) if len(w) > 1])).astype(float)
     f["has_name"] = d.Name.fillna("").map(lambda s: float(len(str(s).strip()) > 0 and "no name" not in str(s).lower()))
     if "RescuerID" in d:
         f["rescuer_listings"] = d.groupby("RescuerID").RescuerID.transform("count").astype(float)
@@ -96,9 +105,9 @@ VOCAB_SIZE = 400
 from collections import Counter
 cnt = Counter()
 for s in df.Description.fillna(""):
-    cnt.update(tokens(s))
+    cnt.update(sorted(tokens(s)))  # sorted: same vocabulary on every run (set order depends on PYTHONHASHSEED)
 STOP = {"the", "a", "and", "to", "is", "of", "in", "for", "her", "his", "he", "she", "it", "with", "i", "be"}
-VOCAB = [w for w, c in cnt.most_common(VOCAB_SIZE + len(STOP)) if w not in STOP and len(w) > 1][:VOCAB_SIZE]
+VOCAB = [w for w, c in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0])) if w not in STOP and len(w) > 1][:VOCAB_SIZE]
 VIDX = {w: i for i, w in enumerate(VOCAB)}
 
 
@@ -173,6 +182,8 @@ def fit_cuts(score, y_true):
 
 
 rows = []
+fold_models = []
+oof_abl_P = np.zeros((len(df), 5))
 oof_P = np.zeros((len(df), 5))
 oof_lr_P = np.zeros((len(df), 5))
 oof_cls = np.zeros(len(df), dtype=int)
@@ -191,6 +202,9 @@ for k, (tr, va) in enumerate(folds):
     mu, sd = Xtr[FEATURES].mean(), Xtr[FEATURES].std().replace(0, 1)
     lr = LogisticRegression(max_iter=3000, C=1.0).fit((Xtr[FEATURES] - mu) / sd, y[tr])
     oof_lr_P[va] = lr.predict_proba((Xva[FEATURES] - mu) / sd)
+    # ablation: the same model plus the leaky rescuer_listings count (not shipped)
+    oof_abl_P[va] = gbm().fit(Xtr[ABLATION], y[tr]).predict_proba(Xva[ABLATION])
+    fold_models.append((m, Xva))
     print(f"fold {k}: n_va={len(va)} qwk={qwk(y[va], oof_cls[va]):.3f} t={time.time()-t0:.0f}s")
 
 # %% [markdown]
@@ -226,9 +240,45 @@ results = [
     report("logistic regression", oof_lr_P, np.digitize(expected_days(oof_lr_P), fit_cuts(expected_days(oof_lr_P), y))),
     report("gradient boosting + text score (shipped)", oof_P, oof_cls),
 ]
+abl = report("ablation, NOT shipped: + rescuer_listings (leaky)", oof_abl_P,
+             np.digitize(expected_days(oof_abl_P), fit_cuts(expected_days(oof_abl_P), y)))
 res = pd.DataFrame(results)
 print(res.to_string(index=False))
-print("note: LR cut points are fit on its own OOF scores (optimistic for the baseline); GBM cuts are fit per training fold.")
+print(pd.DataFrame([abl]).to_string(index=False))
+print("note: LR and ablation cut points are fit on their own OOF scores (optimistic); shipped GBM cuts are fit per training fold.")
+
+# %% [markdown]
+# ## Does the feed put the right pets first?
+# The donor feed sorts by the chance of a 100+ day wait. Of the pets the model ranks in its top 10% / 20%,
+# how many really waited 100+ days, against the 28% base rate? (Out-of-fold.)
+
+# %%
+order = np.argsort(-oof_P[:, 4])
+base_rate = float(y_long.mean())
+lift = []
+for frac in (0.1, 0.2, 0.3):
+    top = order[: int(frac * len(order))]
+    lift.append({"top_share": frac, "observed_long_wait_rate": round(float(y_long[top].mean()), 3),
+                 "base_rate": round(base_rate, 3), "lift": round(float(y_long[top].mean()) / base_rate, 2)})
+lift = pd.DataFrame(lift)
+print(lift.to_string(index=False))
+
+# %% [markdown]
+# ## How much does the days-per-class assumption move the budget?
+# AdoptionSpeed is a class, not a number of days, so the budget depends on the day value given to each class.
+# The open-ended class 4 matters most. We recompute every out-of-fold budget with other choices.
+# The feed ranking uses the class-4 probability only, so it does not change at all.
+
+# %%
+sens = []
+base_b = expected_days(oof_P)
+for name, cd in {"shipped (120 for 100+ days)": CLASS_DAYS, "class 4 = 100 days": [0.5, 4, 19, 60, 100],
+                 "class 4 = 180 days": [0.5, 4, 19, 60, 180], "midpoints (1, 4, 19, 60, 150)": [1, 4, 19, 60, 150]}.items():
+    alt = oof_P @ np.array(cd, dtype=float)
+    sens.append({"mapping": name, "median_expected_days": round(float(np.median(alt)), 1),
+                 "median_change_vs_shipped": f"{100 * (np.median(alt) / np.median(base_b) - 1):+.0f}%"})
+sens = pd.DataFrame(sens)
+print(sens.to_string(index=False))
 
 # %% [markdown]
 # ## Calibration of the long-wait probability
@@ -271,8 +321,9 @@ print(slices.to_string(index=False))
 
 # %% [markdown]
 # ## Do "profile fixes" move the prediction the right way?
-# The app suggests fixes (more photos, vaccinate, sterilise, longer description). We check on real
-# out-of-fold rows that each fix lowers the predicted wait on average, and how often it would raise it.
+# The app suggests fixes (more photos, longer description, a video). We check on held-out rows, with the
+# model of the fold that did not see them, that each fix lowers the predicted wait on average, and how often it
+# would raise it.
 
 # %%
 final_text = text_model().fit(B, y_long)
@@ -284,7 +335,7 @@ for tr, va in folds:
     oof_text_all[va] = m.decision_function(B[va])
 Xall["text_score"] = oof_text_all
 final = gbm().fit(Xall[FEATURES], y)
-final_cuts = fit_cuts(expected_days(final.predict_proba(Xall[FEATURES])), y)
+final_cuts = fit_cuts(expected_days(oof_P), y)  # cut points from out-of-fold predictions, not in-sample
 
 FIXES = {
     "photos to 5": lambda d: d.assign(PhotoAmt=np.maximum(d.PhotoAmt, 5)),
@@ -294,12 +345,14 @@ FIXES = {
     "description 80+ words": lambda d: d.assign(desc_words=np.maximum(d.desc_words, 80)),
     "add a video": lambda d: d.assign(VideoAmt=np.maximum(d.VideoAmt, 1)),
 }
-base_ed = expected_days(final.predict_proba(Xall[FEATURES]))
 fix_rows = []
 for name, f in FIXES.items():
-    Xf = f(Xall.copy())
-    changed = (Xf[FEATURES] != Xall[FEATURES]).any(axis=1).values
-    d_ed = expected_days(final.predict_proba(Xf[FEATURES])) - base_ed
+    d_parts, ch_parts = [], []
+    for fm, Xva in fold_models:  # each fold's model on its own held-out rows
+        Xf = f(Xva.copy())
+        ch_parts.append((Xf[FEATURES] != Xva[FEATURES]).any(axis=1).values)
+        d_parts.append(expected_days(fm.predict_proba(Xf[FEATURES])) - expected_days(fm.predict_proba(Xva[FEATURES])))
+    changed, d_ed = np.concatenate(ch_parts), np.concatenate(d_parts)
     fix_rows.append({"fix": name, "rows_affected": int(changed.sum()),
                      "mean_days_change": round(float(d_ed[changed].mean()), 2) if changed.any() else 0,
                      "share_that_raise_wait": round(float((d_ed[changed] > 0.5).mean()), 3) if changed.any() else 0})
@@ -357,7 +410,8 @@ model = {
 os.makedirs(OUT, exist_ok=True)
 with open(os.path.join(OUT, "model.json"), "w") as fh:
     json.dump(model, fh, separators=(",", ":"))
-metrics = {"results": results, "calibration": calib.to_dict("records"), "slices": slices.to_dict("records"),
+metrics = {"results": results, "ablation": abl, "feed_lift": lift.to_dict("records"),
+           "class_days_sensitivity": sens.to_dict("records"), "calibration": calib.to_dict("records"), "slices": slices.to_dict("records"),
            "fixes": fixes.to_dict("records"), "guard": guard, "n_rows": int(len(df)),
            "n_rescuers": int(df.RescuerID.nunique()), "cv": "StratifiedGroupKFold(5) by RescuerID"}
 with open(os.path.join(OUT, "metrics.json"), "w") as fh:
@@ -379,12 +433,13 @@ print("model.json KB:", round(os.path.getsize(os.path.join(OUT, "model.json")) /
 # See the writeup for the funds-raised side of the table.
 
 # %%
-kb = os.path.getsize(os.path.join(OUT, "model.json")) / 1024
-page_kb = kb + 60  # html+js+css, gzip not assumed
-visits_per_user = 4
-gb = 1000 * visits_per_user * page_kb / 1024 / 1024
-print(f"transfer per 1,000 users/month: {gb:.2f} GB (free on GitHub Pages / Cloudflare Pages; ~US$0.01-0.10 on a paid CDN)")
-print("inference: US$0 (client-side), hosting: US$0, database: none (campaign state lives in the share link)")
+import gzip
+raw = open(os.path.join(OUT, "model.json"), "rb").read()
+print(f"model.json: {len(raw)/1024:.0f} KB raw, {len(gzip.compress(raw))/1024:.0f} KB gzipped")
+# Measured on the live Cloudflare Workers deployment (repo bench/): a cold visit downloads about 64 KB (brotli),
+# static files never run Worker code, and only the two /api calls (sign, verify) count as Worker requests.
+# See bench/RESULTS.md for the 1,000-user run and the Worker CPU time read from Cloudflare analytics.
+print("inference: US$0 (client-side), hosting: US$0 on the Workers free plan, database: none")
 
 # %% [markdown]
 # ## Charts

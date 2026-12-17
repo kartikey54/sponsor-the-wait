@@ -72,7 +72,6 @@
         </div>
         <div class="row">
           <label>Adoption fee (RM) <input name="Fee" type="number" min="0" max="3000" value="0"></label>
-          <label>Listings you have posted, including this one <input name="rescuer_listings" type="number" min="1" max="500" value="1"></label>
         </div>
         <label>Description <textarea name="Description" rows="4" maxlength="3000">Mochi is a shy tabby who loves sunny windows. Found near a market, now healthy and litter trained.</textarea></label>
         <label>Your payment page (optional, https link: DuitNow QR page, ToyyibPay or Billplz bill, shelter donation page) <input id="payLink" type="url" placeholder="https://" maxlength="300"></label>
@@ -99,7 +98,7 @@
       <li>Type a goal of RM 4,000. The guard holds it. Max out the daily costs: it still holds.</li>
       <li>Set a fair goal, paste any https payment page, create the share link, and give RM 10.</li></ol></div>
     <ol>
-      <li><b>Predict the wait.</b> A gradient-boosted tree model trained on 14,993 PetFinder.my listings estimates how long a pet is likely to stay in care, from details a rescuer already knows. It is validated so that no rescuer appears in both training and test data.</li>
+      <li><b>Predict the wait.</b> A gradient-boosted tree model trained on 14,993 PetFinder.my listings estimates how long a pet is likely to stay in care, from details a rescuer already knows about this pet. It is validated so that no rescuer appears in both training and test data.</li>
       <li><b>Turn it into a budget.</b> Estimated days x daily food and care cost, plus one vet check. That is the campaign goal. Rescuers can edit the cost assumptions.</li>
       <li><b>Guard the goal.</b> A goal more than 2.5x the estimate is held for a quick human check. Goals near the estimate go live at once; goals far above it wait for a person to check.</li>
       <li><b>Show who needs it most.</b> Donors see pets most likely to wait longest first, so money reaches the animals who need it most. A partner sponsor (a pet food brand or vet clinic) can fund a pool that matches gifts 1:1 for pets with a 50%+ chance of a 100+ day wait, until the pool runs out.</li>
@@ -107,10 +106,18 @@
       <li><b>Pay the rescuer directly.</b> The rescuer pastes their own payment page (DuitNow QR, ToyyibPay, Billplz or a shelter page). Gift buttons open it. The app never holds money.</li>
       <li><b>Shorten the wait.</b> Rescuers see listing fixes (more photos, fuller description, a video) the model links with shorter waits, and the care money each could save.</li>
     </ol>
-    <h2>Costs</h2>
-    <p>Static files only. The model (about 210 KB) runs in your browser. No server, no database, no paid AI calls. Campaign details live in the share link itself.</p>
+    <h2>Costs, measured on Cloudflare Workers (free plan)</h2>
+    <p>The app and the model are static files, served free. The model runs in your browser. Only two small calls run server code: signing a new campaign link and checking one. On 2026-12-17 we sent 1,000 simulated visitors to this deployment.</p>
+    <table class="cost"><tr><th>Per 1,000 visitors</th><th>Measured</th></tr>
+      <tr><td>Static file requests (free, unmetered)</td><td>7,000</td></tr>
+      <tr><td>Worker requests (free plan: 100,000 a day)</td><td>501</td></tr>
+      <tr><td>Worker CPU time per request</td><td>0.6 ms median, 2.3 ms p99</td></tr>
+      <tr><td>Data per first visit (brotli)</td><td>64 KB</td></tr>
+      <tr><td>Errors</td><td>0</td></tr>
+      <tr><td><b>Cost</b></td><td><b>US$0</b> (about US$0.0002 at paid Workers rates)</td></tr></table>
+    <p>At this mix the free plan covers about 200,000 visitors a day. Past that, the signing calls are refused and the app falls back to unsigned links; the pages keep loading.</p>
     <h2>Limits</h2>
-    <p>The model finds patterns, not causes. It ranks well (AUC 0.77 for a 100+ day wait) but single-pet estimates are rough: typical error is about a month. In this demo, gift totals, the sponsor pool and the rescuer check are simulated. Pet pictures are drawings, not photos.</p>
+    <p>The model finds patterns, not causes. It ranks well (AUC 0.75 for a 100+ day wait; of the pets it ranks in its top 10%, 65% really waited 100+ days, against 28% overall) but single-pet estimates are rough: typical error is about a month. In this demo, gift totals, the sponsor pool and the rescuer check are simulated. Pet pictures are drawings, not photos.</p>
     <p><a href="https://github.com/kartikey54/sponsor-the-wait">Source code</a></p>
   </section>
 </main>
