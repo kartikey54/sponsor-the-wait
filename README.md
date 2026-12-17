@@ -102,13 +102,13 @@ Donations go straight to the rescuer or shelter through a payment link (PetFinde
 
 `wrangler.toml` deploys `web/` as Workers static assets (free and unmetered) plus a small Worker (`worker/index.js`) for two calls: `/api/campaign` re-scores the pet with the same `model.js`, applies the goal guard server-side and signs the link with HMAC-SHA256; `/api/verify` checks a link. A goal edited in a signed link fails verification and donations stay held. Campaign creation is rate limited to 20 a minute per IP.
 
-`bench/load.mjs` sent 1,000 simulated visitors (every static file, 40% open a signed campaign, 10% create one). Worker CPU time comes from the Cloudflare GraphQL analytics API (`bench/cf_analytics.py`). Raw outputs: `bench/run-2026-12-17.json`, `bench/analytics-2026-12-17.json`.
+`bench/load.mjs` sent 1,000 simulated visitors (every static file, 40% open a signed campaign, 10% create one). Worker CPU time comes from the Cloudflare GraphQL analytics API (`bench/cf_analytics.py`). Raw outputs (two runs, the second on the final build): `bench/run-2026-12-17*.json`, `bench/analytics-2026-12-17*.json`.
 
 | Per 1,000 visitors | Measured |
 |---|---|
 | Static file requests (free, unmetered) | 7,000 |
 | Worker requests (free plan allows 100,000 a day) | 501 |
-| Worker CPU per request | 0.6 ms median, 2.3 ms p99 (free plan limit 10 ms) |
+| Worker CPU per request | 0.6 ms median; p99 2.3 ms and 5.0 ms in two runs (free plan limit 10 ms) |
 | Data per first visit (brotli) | 64 KB |
 | Errors / rate-limited | 0 / 0 |
 | API latency from Toronto | 33 ms median, 105 ms p95 |

@@ -1,0 +1,18 @@
+{
+ "base": "https://sponsor-the-wait.sharmakartikey54.workers.dev",
+ "start": "2026-12-17T17:50:31.035Z",
+ "end": "2026-12-17T17:56:25.102Z",
+ "users": 1000,
+ "assetRequests": 7000,
+ "workerRequests": 501,
+ "errors": 0,
+ "rateLimited": 0,
+ "pageLoadMs": {
+  "p50": 354,
+  "p95": 411
+ },
+ "apiMs": {
+  "p50": 34,
+  "p95": 107
+ }
+}

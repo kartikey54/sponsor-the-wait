@@ -1,0 +1,29 @@
+{
+ "data": {
+  "viewer": {
+   "accounts": [
+    {
+     "workersInvocationsAdaptive": [
+      {
+       "dimensions": {
+        "status": "success"
+       },
+       "quantiles": {
+        "cpuTimeP50": 638,
+        "cpuTimeP99": 4972,
+        "wallTimeP50": 938,
+        "wallTimeP99": 6086
+       },
+       "sum": {
+        "errors": 0,
+        "requests": 476,
+        "subrequests": 0
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "errors": null
+}
