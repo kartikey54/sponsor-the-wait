@@ -188,7 +188,8 @@
       location.hash = "c=" + STW.encodeCampaign(c);
     });
   }
-  form.addEventListener("input", renderEstimate);
+  // Editing the payment link should not reset a goal the rescuer already typed.
+  form.addEventListener("input", (e) => { if (e.target.id !== "payLink") renderEstimate(); });
 
   // ---------- campaign page ----------
   let currentCampaign = null;
