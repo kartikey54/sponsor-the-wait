@@ -104,12 +104,50 @@
   }
 
   // Goal guard: goals far above the model's budget are held for a human check.
-  function goalCheck(model, goal, budget) {
+  // The guard base is the budget at the rescuer's costs, but custom daily costs can lift it to at most
+  // COST_LIFT x the budget at default costs. So raising the daily cost cannot unlock a padded goal.
+  const DEFAULT_COSTS = { dailyDog: 6, dailyCat: 4, vetOnce: 150 };
+  const COST_LIFT = 1.5;
+  function guardBase(budget, refBudget) {
+    const b = num(budget, 0);
+    const r = num(refBudget, b);
+    return Math.min(b, Math.round(COST_LIFT * r));
+  }
+  function goalCheck(model, goal, budget, refBudget) {
     const g = num(goal, 0);
+    const base = guardBase(budget, refBudget === undefined ? budget : refBudget);
     if (!(g > 0)) return { ok: false, reason: "Enter a goal above RM 0." };
-    if (g > model.guard * budget)
-      return { ok: false, reason: `Goal is more than ${model.guard}x the estimated care budget (RM ${budget}). It will be held for a quick check before going live.` };
-    return { ok: true, reason: "Goal is in line with the estimated care budget." };
+    if (g > model.guard * base) {
+      const capped = base < num(budget, 0) ? ` Custom daily costs count up to ${COST_LIFT}x the defaults; above that, a receipt is needed.` : "";
+      return { ok: false, max: Math.floor(model.guard * base), reason: `Goal is more than ${model.guard}x the estimated care budget (RM ${base}). It will be held for a quick check before going live.${capped}` };
+    }
+    return { ok: true, max: Math.floor(model.guard * base), reason: "Goal is in line with the estimated care budget." };
+  }
+
+  // Days of care a gift pays for, at the pet's daily cost.
+  function careDays(amount, type, opts) {
+    const o = Object.assign({}, DEFAULT_COSTS, opts || {});
+    const daily = num(type, 1) === 2 ? o.dailyCat : o.dailyDog;
+    return Math.max(0, num(amount, 0)) / Math.max(daily, 1);
+  }
+
+  // Sponsor matching: a partner pool matches gifts 1:1 for pets with a high chance of a long wait,
+  // until the pool runs out. Pure function so the rule is testable and the same everywhere.
+  function sponsorMatch(pLong, amount, poolLeft, rule) {
+    const r = Object.assign({ minPLong: 0.5, ratio: 1 }, rule || {});
+    const a = Math.max(0, num(amount, 0));
+    if (!(num(pLong, 0) >= r.minPLong) || !(poolLeft > 0)) return 0;
+    return Math.min(Math.round(a * r.ratio * 100) / 100, poolLeft);
+  }
+
+  // Only https links can be used as a rescuer's payment page.
+  function safePayLink(url) {
+    try {
+      const u = new URL(String(url || "").trim());
+      return u.protocol === "https:" && u.hostname.includes(".") ? u.href : null;
+    } catch (e) {
+      return null;
+    }
   }
 
   // Suggestions the model agrees with: only fixes a rescuer can make today, kept only if they lower the wait.
@@ -137,7 +175,8 @@
       }
     }
     fixes.sort((a, b) => b.daysSaved - a.daysSaved);
-    return { P, pLong: P[4], days, cls: speedClass(model, days), label: waitLabel(days), budget, fixes };
+    const refBudget = careBudget(days, Object.assign({ type: num(pet.Type, 1), quantity: num(pet.Quantity, 1) }, DEFAULT_COSTS));
+    return { P, pLong: P[4], days, cls: speedClass(model, days), label: waitLabel(days), budget, refBudget, fixes };
   }
 
   // Campaign state lives in the share link (no database). Base64url JSON with a short checksum.
@@ -174,12 +213,13 @@
   function botSignals(ev) {
     const reasons = [];
     if (ev.honeypot) reasons.push("hidden field filled");
-    if (ev.msOnPage < 2500) reasons.push("submitted too fast");
-    if (ev.donationsLastMinute >= 3) reasons.push("too many donations in a minute");
+    if (ev.msOnPage < 1000) reasons.push("submitted too fast");
+    if (ev.donationsLastMinute >= 8) reasons.push("too many donations in a minute");
     return { bot: reasons.length > 0, reasons };
   }
 
-  const api = { tokens, textScore, predictProba, featurize, expectedDays, speedClass, careBudget, goalCheck, analyse,
+  const api = { tokens, textScore, predictProba, featurize, expectedDays, speedClass, careBudget, goalCheck, guardBase, analyse,
+    careDays, sponsorMatch, safePayLink, DEFAULT_COSTS,
     encodeCampaign, decodeCampaign, botSignals, waitLabel, CLASS_LABEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.STW = api;

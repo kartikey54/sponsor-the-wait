@@ -18,13 +18,35 @@
   // ---------- simulated ledger (localStorage) ----------
   const LKEY = "stw-ledger-v1";
   const ledger = () => { try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch (e) { return {}; } };
-  const raised = (id) => (ledger()[id] || []).reduce((s, d) => s + d.amount, 0);
-  function record(id, amount) {
+  const gifts = (id) => ledger()[id] || [];
+  const raised = (id) => gifts(id).reduce((s, d) => s + d.amount + (d.match || 0), 0);
+  function record(id, amount, match, monthly) {
     const l = ledger();
-    (l[id] = l[id] || []).push({ amount, t: Date.now() });
+    (l[id] = l[id] || []).push({ amount, match: match || 0, monthly: !!monthly, t: Date.now() });
     localStorage.setItem(LKEY, JSON.stringify(l));
   }
   const recentCount = () => Object.values(ledger()).flat().filter((d) => Date.now() - d.t < 60000).length;
+
+  // ---------- sponsor match pool (demo partner, illustrative) ----------
+  const POOL = 2000;
+  const seededMatch = feed.reduce((s, p) => s + (p.seedMatched || 0), 0);
+  const poolLeft = () => Math.max(0, POOL - seededMatch - Object.values(ledger()).flat().reduce((s, d) => s + (d.match || 0), 0));
+
+  // ---------- illustrated pet (no real photos in the demo) ----------
+  const FUR = { 1: "#2b2622", 2: "#8a5a3b", 3: "#d39b45", 4: "#e7c45a", 5: "#efdcb8", 6: "#9a9a9a", 7: "#f4f1ea" };
+  function petArt(p) {
+    const c = FUR[p.Color1] || "#c9a27a";
+    const c2 = FUR[p.Color2] || c;
+    const eye = p.Color1 === 1 ? "#f2d45c" : "#2b2622";
+    const ears = p.Type === 2
+      ? `<path d="M58 70 L70 30 L92 62 Z M142 70 L130 30 L108 62 Z" fill="${c}"/>`
+      : `<ellipse cx="62" cy="78" rx="16" ry="30" fill="${c2}" transform="rotate(18 62 78)"/><ellipse cx="138" cy="78" rx="16" ry="30" fill="${c2}" transform="rotate(-18 138 78)"/>`;
+    const muzzle = p.Type === 2
+      ? `<path d="M94 104 L106 104 L100 111 Z" fill="#c9776b"/><path d="M70 110 H50 M70 115 H52 M130 110 H150 M130 115 H148" stroke="#6b645c" stroke-width="2"/>`
+      : `<ellipse cx="100" cy="112" rx="24" ry="17" fill="${c2 === c ? "#f4ead9" : c2}" opacity=".9"/><ellipse cx="100" cy="104" rx="9" ry="6" fill="#2b2622"/>`;
+    return `<svg viewBox="0 0 200 150" role="img" aria-label="Illustration of ${esc(p.Name)}"><circle cx="100" cy="88" r="46" fill="${c}"/>${ears}<circle cx="100" cy="88" r="46" fill="${c}"/>
+      <circle cx="84" cy="82" r="5" fill="${eye}"/><circle cx="116" cy="82" r="5" fill="${eye}"/>${muzzle}${p.Color2 && p.Color2 !== p.Color1 ? `<ellipse cx="118" cy="64" rx="14" ry="10" fill="${c2}" opacity=".85"/>` : ""}</svg>`;
+  }
 
   // ---------- views ----------
   function show(view) {
@@ -46,25 +68,47 @@
 
   // ---------- donor feed ----------
   const scored = feed.map((p) => ({ p, a: STW.analyse(model, p) }));
+  const byId = {};
+  scored.forEach((x) => (byId[x.p.PetID] = x));
+  const totalRaised = (x) => (x.p.seedRaised || 0) + raised(x.p.PetID);
+  const monthlyCount = (x) => (x.p.seedMonthly || 0) + gifts(x.p.PetID).filter((d) => d.monthly).length;
+
+  function renderImpact() {
+    const all = scored.reduce((s, x) => s + totalRaised(x), 0);
+    const days = scored.reduce((s, x) => s + STW.careDays(totalRaised(x), x.p.Type), 0);
+    const mine = Object.entries(ledger());
+    const myDays = mine.reduce((s, [id, ds]) => s + ds.reduce((t, d) => t + STW.careDays(d.amount + (d.match || 0), (byId[id] || { p: { Type: 1 } }).p.Type), 0), 0);
+    $("#impact").innerHTML = `<div><b>${rm(all)}</b><span>raised across these pets</span></div>
+      <div><b>${Math.round(days).toLocaleString("en-MY")}</b><span>days of care funded</span></div>
+      <div><b>${rm(poolLeft())}</b><span>left in the sponsor match pool</span></div>
+      <div class="you"><b>${Math.round(myDays)}</b><span>${myDays ? `days of care you funded for ${mine.length} pet${mine.length === 1 ? "" : "s"}` : "days of care you funded so far"}</span></div>`;
+  }
+
   function renderFeed() {
     const sp = Number(document.querySelector("input[name=sp]:checked").value);
     const sort = $("#sort").value;
     let list = scored.filter((x) => !sp || x.p.Type === sp);
     list.sort(sort === "budget" ? (a, b) => b.a.budget - a.a.budget : sort === "name" ? (a, b) => a.p.Name.localeCompare(b.p.Name) : (a, b) => b.a.pLong - a.a.pLong);
-    $("#cards").innerHTML = list.map(({ p, a }) => {
-      const got = raised(p.PetID);
+    const left = poolLeft();
+    $("#cards").innerHTML = list.map((x) => {
+      const { p, a } = x;
+      const got = totalRaised(x);
       const pct = Math.min(100, Math.round((100 * got) / a.budget));
+      const matched = STW.sponsorMatch(a.pLong, 1, left) > 0;
+      const monthly = monthlyCount(x);
       return `<article class="card">
-        <div class="ph t${p.Type}" aria-hidden="true">${p.Type === 1 ? "&#128021;" : "&#128008;"}<span>${p.PhotoAmt} photo${p.PhotoAmt === 1 ? "" : "s"} in listing</span></div>
+        <div class="ph t${p.Type}">${petArt(p)}${matched ? `<em class="match">Gifts matched 1:1</em>` : ""}<span>${p.PhotoAmt} photo${p.PhotoAmt === 1 ? "" : "s"} in listing</span></div>
         <div class="body">
           <h3>${esc(p.Name)} <small>${p.Type === 1 ? "dog" : "cat"}, ${p.Age} mo</small></h3>
           <p class="wait"><b>${Math.round(a.pLong * 100)}%</b> chance of waiting 100+ days. Likely wait: ${esc(a.label)}.</p>
           <div class="bar"><span style="width:${pct}%"></span></div>
           <p class="goal">${rm(got)} of ${rm(a.budget)} care budget</p>
+          <p class="sub">${Math.round(STW.careDays(got, p.Type))} of ${Math.round(a.days)} days funded${monthly ? ` &middot; ${monthly} monthly sponsor${monthly === 1 ? "" : "s"}` : ""}</p>
           <p class="desc">${esc(String(p.Description).length > 140 ? String(p.Description).slice(0, 140) + "..." : p.Description)}</p>
-          <div class="give">${[5, 10, 25].map((n) => `<button data-pet="${esc(p.PetID)}" data-amt="${n}">${rm(n)}</button>`).join("")}</div>
+          <div class="give">${[5, 10, 25].map((n) => `<button data-pet="${esc(p.PetID)}" data-amt="${n}">${rm(n)}</button>`).join("")}<button class="month" data-pet="${esc(p.PetID)}" data-amt="30" data-monthly="1">RM 30/mo</button></div>
         </div></article>`;
     }).join("");
+    renderImpact();
   }
   document.querySelectorAll("input[name=sp]").forEach((r) => r.addEventListener("change", renderFeed));
   $("#sort").addEventListener("change", renderFeed);
@@ -74,8 +118,18 @@
     if (!b) return;
     const sig = STW.botSignals({ honeypot: ($("#hp") || {}).value || "", msOnPage: Date.now() - pageStart, donationsLastMinute: recentCount() });
     if (sig.bot) { toast("Held for review: " + sig.reasons.join(", ") + ". Please try again shortly."); return; }
-    record(b.dataset.pet, Number(b.dataset.amt));
-    toast(`Thank you. ${rm(b.dataset.amt)} simulated donation recorded (demo, no payment taken).`);
+    const id = b.dataset.pet, amt = Number(b.dataset.amt), monthly = !!b.dataset.monthly;
+    const x = byId[id];
+    const camp = currentCampaign && currentCampaign.c.id === id ? currentCampaign : null;
+    const pLong = x ? x.a.pLong : camp ? camp.a.pLong : 0;
+    const type = x ? x.p.Type : camp ? Number(camp.c.pet.Type) : 1;
+    const name = x ? x.p.Name : camp ? camp.c.pet.Name || "this pet" : "this pet";
+    const match = STW.sponsorMatch(pLong, amt, poolLeft());
+    record(id, amt, match, monthly);
+    const days = STW.careDays(amt + match, type, camp ? camp.costs : undefined);
+    const d = days >= 1.5 ? `${Math.round(days)} days` : "about a day";
+    toast(`Thank you. ${rm(amt)}${monthly ? " a month" : ""}${match ? ` + ${rm(match)} sponsor match` : ""} = ${d} of care for ${name}. ${camp && camp.pay ? "Opening the rescuer's payment page." : "Demo: no payment taken."}`);
+    if (camp && camp.pay) window.open(camp.pay, "_blank", "noopener");
     if (!$("#feed").classList.contains("hidden")) renderFeed(); else route();
   });
 
@@ -119,7 +173,7 @@
     const a = STW.analyse(model, p, costOpts());
     $("#estimate").innerHTML = estimateHTML(p, a, true);
     const check = () => {
-      const g = STW.goalCheck(model, $("#goal").value, a.budget);
+      const g = STW.goalCheck(model, $("#goal").value, a.budget, a.refBudget);
       $("#guard").textContent = g.reason;
       $("#guard").className = "guard " + (g.ok ? "good" : "warn");
       return g;
@@ -128,14 +182,18 @@
     check();
     $("#publish").addEventListener("click", () => {
       const g = check();
-      const c = { v: 1, pet: p, goal: Math.round(Number($("#goal").value)), budget: a.budget, held: !g.ok, costs: costOpts(), id: "c" + Date.now().toString(36) };
+      const pay = STW.safePayLink($("#payLink").value);
+      if ($("#payLink").value.trim() && !pay) { toast("Payment page must be a full https:// link."); return; }
+      const c = { v: 1, pet: p, goal: Math.round(Number($("#goal").value)), budget: a.budget, held: !g.ok, costs: costOpts(), pay: pay || undefined, id: "c" + Date.now().toString(36) };
       location.hash = "c=" + STW.encodeCampaign(c);
     });
   }
   form.addEventListener("input", renderEstimate);
 
   // ---------- campaign page ----------
+  let currentCampaign = null;
   function renderCampaign(token) {
+    currentCampaign = null;
     const c = STW.decodeCampaign(token);
     const el = $("#campaign");
     if (!c || !c.pet) { el.innerHTML = `<h1>Campaign link not valid</h1><p>This link is damaged or was edited. Ask the rescuer for a fresh link.</p>`; return; }
@@ -143,21 +201,29 @@
     const clamp = (n, d, lo, hi) => (Number.isFinite(Number(n)) ? Math.min(Math.max(Number(n), lo), hi) : d);
     const costs = { dailyDog: clamp(cc.dailyDog, 6, 1, 30), dailyCat: clamp(cc.dailyCat, 4, 1, 30), vetOnce: clamp(cc.vetOnce, 150, 0, 1000) };
     const a = STW.analyse(model, c.pet, costs);
-    c.held = !STW.goalCheck(model, c.goal, a.budget).ok;
+    c.held = !STW.goalCheck(model, c.goal, a.budget, a.refBudget).ok;
+    const pay = STW.safePayLink(c.pay);
+    currentCampaign = { c, a, costs, pay };
     const got = raised(c.id);
+    const matched = STW.sponsorMatch(a.pLong, 1, poolLeft()) > 0;
+    const daily = Number(c.pet.Type) === 2 ? costs.dailyCat : costs.dailyDog;
+    const msg = `${c.pet.Name || "This pet"} will likely wait ${a.label} for a home. RM ${Math.round(daily * 2)} pays for 2 days of care.`;
     const pct = Math.min(100, Math.round((100 * got) / Math.max(c.goal, 1)));
     el.innerHTML = `<div class="two"><div>
+        <div class="ph camp t${Number(c.pet.Type) === 2 ? 2 : 1}">${petArt(Object.assign({}, c.pet, { Type: Number(c.pet.Type) === 2 ? 2 : 1, Color1: Number(c.pet.Color1), Color2: Number(c.pet.Color2) }))}</div>
         <p class="kicker">Care campaign</p>
         <h1>Help ${esc(c.pet.Name || "this pet")} through the wait</h1>
         <p class="lead">${esc(c.pet.Description || "")}</p>
         ${c.held ? `<p class="guard warn">This goal is above 2.5x the model's care estimate, so it is held for a quick check before donations open.</p>` : ""}
         <div class="bar big"><span style="width:${pct}%"></span></div>
         <p class="goal">${rm(got)} raised of ${rm(c.goal)}</p>
-        <div class="give">${[5, 10, 25, 50].map((n) => `<button data-pet="${esc(c.id)}" data-amt="${n}" ${c.held ? "disabled" : ""}>${rm(n)}</button>`).join("")}</div>
-        <p class="fine">RM 5 covers about a day of food. Demo: donations are simulated and stored only in this browser.</p>
-        <p><button id="copy" class="ghost">Copy share link</button></p>
+        <p class="sub">${Math.round(STW.careDays(got, c.pet.Type, costs))} of ${Math.round(a.days)} expected days funded${matched && !c.held ? " &middot; a sponsor matches gifts 1:1 for this pet" : ""}</p>
+        <div class="give">${[5, 10, 25, 50].map((n) => `<button data-pet="${esc(c.id)}" data-amt="${n}" ${c.held ? "disabled" : ""}>${rm(n)}</button>`).join("")}<button class="month" data-pet="${esc(c.id)}" data-amt="30" data-monthly="1" ${c.held ? "disabled" : ""}>RM 30/mo</button></div>
+        ${pay ? `<p class="payto">Gifts go straight to the rescuer's own payment page: <b>${esc(new URL(pay).hostname)}</b>. This app never holds the money.</p>` : `<p class="fine">This campaign has no payment page yet, so gifts are recorded as pledges only.</p>`}
+        <p class="fine">RM 5 covers about a day of food. Demo: gift totals are stored only in this browser.</p>
+        <div class="share"><p class="sharemsg">${esc(msg)}</p><button id="copy" class="ghost">Copy share message and link</button></div>
       </div><aside class="panel">${estimateHTML(c.pet, a, false)}</aside></div>`;
-    $("#copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(location.href); toast("Link copied"); });
+    $("#copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(msg + " " + location.href); toast("Message and link copied"); });
   }
 
   function route() {

@@ -22,7 +22,7 @@ h1{font-size:34px;line-height:1.15;margin:8px 0 12px;letter-spacing:-.02em}
 .goal{margin:0;font-size:14px;font-weight:600}
 .bar{height:8px;background:#f0e8dc;border-radius:99px;overflow:hidden}.bar span{display:block;height:100%;background:var(--accent2)}
 .bar.big{height:14px;margin-top:16px}
-.give{display:flex;gap:8px;margin-top:6px}
+.give{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 button{white-space:nowrap;font:inherit;border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:10px;padding:7px 12px;cursor:pointer;font-weight:600}
 button:hover{background:var(--accent);color:#fff}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -49,3 +49,16 @@ form input,form select,form textarea{display:block;width:100%;margin-top:4px;fon
 .ph{height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:64px;position:relative}
 .ph.t1{background:linear-gradient(135deg,#f6e3cf,#efd0b0)}.ph.t2{background:linear-gradient(135deg,#e3ece6,#cfe0d6)}
 .ph span{font-size:12px;color:var(--muted);position:absolute;bottom:8px;right:12px}
+.ph svg{width:150px;height:112px}
+.ph .match{position:absolute;top:10px;left:10px;font-style:normal;font-size:12px;font-weight:700;background:var(--accent2);color:#fff;padding:3px 8px;border-radius:99px}
+.sub{margin:0;font-size:13px;color:var(--muted)}
+button.month{border-color:var(--accent2);color:var(--accent2)}button.month:hover{background:var(--accent2);color:#fff}
+.impact{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:4px 0 20px}
+.impact div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.impact b{display:block;font-size:22px}.impact span{font-size:13px;color:var(--muted)}
+.impact .you{border-color:var(--accent2);background:#f1f8f5}
+.payto{font-size:14px;background:#f1f8f5;border-radius:8px;padding:8px 10px;margin:10px 0}
+.share{margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px}.sharemsg{margin:0 0 8px;font-size:14px}
+.judge{background:#fff;border:1px solid var(--accent);border-radius:12px;padding:12px 16px;margin-bottom:18px}.judge ol{margin:6px 0 0}
+@media (max-width:800px){.impact{grid-template-columns:1fr 1fr}.give{flex-wrap:wrap}}
+.ph.camp{height:130px;border-radius:14px;margin-bottom:14px}

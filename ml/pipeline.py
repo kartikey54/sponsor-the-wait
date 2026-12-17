@@ -316,6 +316,8 @@ print("Vaccinated/sterilised pets are older, and older pets wait longer, so the 
 # We have no labelled fraud data, so this only checks the threshold choice: how often would an honest goal
 # with realistic spread (lognormal, sigma 0.35) be held? Inflated goals are simulated at 3x to 10x, so they
 # are caught by construction; that number is shown only to confirm the code path.
+# In the app, the guard base is the budget at the rescuer's own daily costs, but those custom costs can lift it
+# to at most 1.5x the budget at default costs. So a rescuer cannot unlock a padded goal by raising the daily cost.
 
 # %%
 rng = np.random.default_rng(SEED)
@@ -383,3 +385,76 @@ visits_per_user = 4
 gb = 1000 * visits_per_user * page_kb / 1024 / 1024
 print(f"transfer per 1,000 users/month: {gb:.2f} GB (free on GitHub Pages / Cloudflare Pages; ~US$0.01-0.10 on a paid CDN)")
 print("inference: US$0 (client-side), hosting: US$0, database: none (campaign state lives in the share link)")
+
+# %% [markdown]
+# ## Charts
+# The same validation results as above, as pictures: fold-to-fold spread, calibration, confusion matrix,
+# where the model is weaker, what the what-if fixes do, and which inputs matter (permutation importance
+# on held-out rows of one fold).
+
+# %%
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import confusion_matrix
+
+fold_auc = [roc_auc_score(y_long[va], oof_P[va, 4]) for _, va in folds]
+fold_qwk = [qwk(y[va], oof_cls[va]) for _, va in folds]
+print(f"long-wait AUC by fold: mean {np.mean(fold_auc):.3f}, std {np.std(fold_auc):.3f}  {np.round(fold_auc, 3).tolist()}")
+print(f"QWK by fold: mean {np.mean(fold_qwk):.3f}, std {np.std(fold_qwk):.3f}")
+
+fig, ax = plt.subplots(2, 3, figsize=(16, 9.5))
+a = ax[0, 0]
+a.plot([0, 1], [0, 1], ls="--", c="#999", lw=1)
+a.plot(calib.predicted, calib.observed, "o-", c="#2f6f5e")
+for _, r in calib.iterrows():
+    a.annotate(f"n={r.n}", (r.predicted, r.observed), textcoords="offset points", xytext=(4, -10), fontsize=7, color="#666")
+a.set(title="Calibration: chance of a 100+ day wait", xlabel="predicted", ylabel="observed", xlim=(0, 1), ylim=(0, 1))
+
+a = ax[0, 1]
+cm = confusion_matrix(y, oof_cls, labels=range(5))
+cmn = cm / cm.sum(axis=1, keepdims=True)
+a.imshow(cmn, cmap="Greens", vmin=0, vmax=1)
+for i in range(5):
+    for j in range(5):
+        a.text(j, i, f"{cmn[i, j]:.2f}", ha="center", va="center", fontsize=8, color="black" if cmn[i, j] < .6 else "white")
+a.set(title="Confusion matrix (row-normalised, out-of-fold)", xlabel="predicted AdoptionSpeed", ylabel="true AdoptionSpeed",
+      xticks=range(5), yticks=range(5))
+
+a = ax[0, 2]
+a.bar(range(5), fold_auc, color="#2f6f5e")
+a.axhline(np.mean(fold_auc), c="#d9572b", ls="--", lw=1)
+a.set(title=f"Long-wait AUC by rescuer-grouped fold\nmean {np.mean(fold_auc):.3f} +/- {np.std(fold_auc):.3f}",
+      ylim=(0.6, 0.85), xticks=range(5), xlabel="fold")
+
+a = ax[1, 0]
+s = slices.dropna(subset=["auc"])
+a.barh(s.slice, s.auc, color=["#d9572b" if v < 0.74 else "#2f6f5e" for v in s.auc])
+a.axvline(res.auc_long_wait.dropna().iloc[-1], c="#333", ls="--", lw=1)
+a.set(title="Long-wait AUC by slice (dashed = overall)", xlim=(0.6, 0.85))
+a.tick_params(axis="y", labelsize=8)
+
+a = ax[1, 1]
+fx = fixes.sort_values("mean_days_change")
+a.barh(fx.fix, fx.mean_days_change, color=["#2f6f5e" if v < 0 else "#d9572b" for v in fx.mean_days_change])
+a.axvline(0, c="#333", lw=1)
+a.set(title="What-if fixes: mean change in predicted days\n(green = shorter wait; red ones are never suggested)", xlabel="days")
+
+a = ax[1, 2]
+tr, va = folds[0]
+Xtr, Xva = X0.iloc[tr].copy(), X0.iloc[va].copy()
+oof_t, va_t, _ = add_text_score(tr, va)
+Xtr["text_score"], Xva["text_score"] = oof_t, va_t
+m0 = gbm().fit(Xtr[FEATURES], y[tr])
+sample = np.random.default_rng(SEED).choice(len(va), size=min(1500, len(va)), replace=False)
+pi = permutation_importance(m0, Xva[FEATURES].iloc[sample], y[va][sample], n_repeats=3, random_state=SEED,
+                            scoring="neg_log_loss")
+imp = pd.Series(pi.importances_mean, index=FEATURES).sort_values().tail(12)
+a.barh(imp.index, imp.values, color="#2f6f5e")
+a.set(title="Permutation importance (fold 0, held-out rows)", xlabel="increase in log loss")
+a.tick_params(axis="y", labelsize=8)
+
+plt.tight_layout()
+plt.savefig(os.path.join(OUT, "validation_charts.png"), dpi=110)
+plt.show()

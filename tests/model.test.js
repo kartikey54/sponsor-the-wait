@@ -59,4 +59,40 @@ test("bot signals", () => {
   assert.strictEqual(STW.botSignals({ honeypot: "", msOnPage: 9000, donationsLastMinute: 0 }).bot, false);
   assert.strictEqual(STW.botSignals({ honeypot: "x", msOnPage: 9000, donationsLastMinute: 0 }).bot, true);
   assert.strictEqual(STW.botSignals({ honeypot: "", msOnPage: 500, donationsLastMinute: 0 }).bot, true);
+  // a person clicking a few gifts in a row is not held
+  assert.strictEqual(STW.botSignals({ honeypot: "", msOnPage: 3000, donationsLastMinute: 4 }).bot, false);
+  assert.strictEqual(STW.botSignals({ honeypot: "", msOnPage: 3000, donationsLastMinute: 8 }).bot, true);
+});
+
+test("raising daily costs cannot unlock a padded goal", () => {
+  const bruno = feed.find((p) => p.Name === "Bruno");
+  const honest = STW.analyse(model, bruno);
+  const padded = STW.analyse(model, bruno, { dailyDog: 30, dailyCat: 30, vetOnce: 1000 });
+  assert.ok(padded.budget > 3 * honest.budget);
+  assert.strictEqual(padded.refBudget, honest.budget);
+  // 10x the honest budget is held even with maxed-out costs
+  assert.strictEqual(STW.goalCheck(model, 10 * honest.budget, padded.budget, padded.refBudget).ok, false);
+  // the most custom costs can lift the ceiling is 1.5x
+  const max = STW.goalCheck(model, 1, padded.budget, padded.refBudget).max;
+  assert.ok(max <= Math.ceil(2.5 * 1.5 * honest.budget));
+  // modest custom costs still work normally
+  const mild = STW.analyse(model, bruno, { dailyDog: 7 });
+  assert.strictEqual(STW.goalCheck(model, mild.budget, mild.budget, mild.refBudget).ok, true);
+});
+
+test("sponsor match only for long-wait pets and never beyond the pool", () => {
+  assert.strictEqual(STW.sponsorMatch(0.75, 10, 1000), 10);
+  assert.strictEqual(STW.sponsorMatch(0.30, 10, 1000), 0);
+  assert.strictEqual(STW.sponsorMatch(0.75, 10, 4), 4);
+  assert.strictEqual(STW.sponsorMatch(0.75, 10, 0), 0);
+  assert.strictEqual(STW.sponsorMatch(0.75, -5, 100), 0);
+});
+
+test("care days and payment links", () => {
+  assert.strictEqual(STW.careDays(12, 1), 2);
+  assert.strictEqual(STW.careDays(12, 2), 3);
+  assert.strictEqual(STW.safePayLink("https://toyyibpay.com/shelter"), "https://toyyibpay.com/shelter");
+  assert.strictEqual(STW.safePayLink("javascript:alert(1)"), null);
+  assert.strictEqual(STW.safePayLink("http://example.com"), null);
+  assert.strictEqual(STW.safePayLink(""), null);
 });

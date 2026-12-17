@@ -1,19 +1,36 @@
 # Sponsor the Wait
 
-Some rescue pets find a home in a week. Others wait three months or more. Every one of those days costs the rescuer money for food, litter, deworming and vet checks.
+![Sponsor the Wait](docs/cover.png)
+
+Some rescue pets find a home in a week. Others wait three months or more. In 14,993 past PetFinder.my listings, 28% were still waiting after 100 days. Every one of those days costs the rescuer money for food, litter, deworming and vet checks.
 
 Sponsor the Wait turns that wait into a clear, fair fundraising ask.
 
 - **Rescuers** describe a pet. A small model estimates how long the pet is likely to stay in care and what that costs. That becomes the campaign goal, and the rescuer gets a share link.
 - **Donors** see pets most likely to wait longest first, with a progress bar toward each pet's care budget. RM 5 is about one day of food.
 - **Listing fixes** show the rescuer which changes (more photos, a fuller description, a video) go with shorter waits, and how much care money each could save.
-- **A goal guard** holds any campaign that asks for more than 2.5x the model's estimate for a quick human check.
+- **A goal guard** holds any campaign that asks for more than 2.5x the model's estimate for a quick human check. Raising the daily cost cannot unlock a padded goal: custom costs count only up to 1.5x the defaults.
+- **A sponsor match** lets a partner pool match gifts 1:1 for pets with a 50%+ chance of a 100+ day wait, until the pool runs out.
+- **Monthly sponsors and days of care.** Every gift is shown as days of care, and donors see how many days they have funded.
+- **The rescuer's own payment page.** Paste a DuitNow QR page, ToyyibPay or Billplz bill, or a shelter page. Gift buttons open it. The app never holds money.
+
+Pets, pictures, earlier gifts and the sponsor pool in the demo are made up. Pet pictures are drawings.
 
 Live demo: https://kartikey54.github.io/sponsor-the-wait/
 Kaggle notebook: https://www.kaggle.com/code/kartikey54sharma/sponsor-the-wait-adoption-wait-model
 
+## Try it in 60 seconds
+
+1. Open the demo and click **Start a campaign**. Change any detail: the wait and budget update as you type.
+2. Raise Photos to 6 and watch the listing fixes and the budget move.
+3. Type a goal of RM 4,000. The guard holds it. Max out the daily costs: it still holds.
+4. Set a fair goal, paste any https payment page, create the share link and give RM 10.
+
 ![Donor feed](docs/feed.png)
 ![Campaign builder](docs/create.png)
+![Goal guard](docs/guard.png)
+![Campaign page](docs/campaign.png)
+![Architecture](docs/architecture.png)
 
 ## Why it is cheap to run
 
@@ -26,13 +43,17 @@ Everything is static files. The model is a 212 KB JSON file of decision trees, a
 | Data transfer, about 1 GB | US$0 free tier, under US$0.10 on a paid CDN |
 | Payment fees (taken by the gateway from each donation) | about 3% of funds |
 
-Expected funds per 1,000 active users a month (assumptions to test in a pilot, not measured):
+Expected funds per 1,000 active users a month (assumptions to test in a pilot, not measured). Anchor: the 2025 M+R Benchmarks study (US) reports donation page conversion of about 8% (mobile) to 11% (desktop). If one in four visitors opens a campaign page, about 2 to 3% of users give.
 
 | Scenario | Share who donate | Average gift | Raised | Cost (hosting + fees) |
 |---|---|---|---|---|
 | Low | 1% | RM 10 | RM 100 | about RM 3 |
 | Base | 3% | RM 20 | RM 600 | about RM 18 |
 | High | 5% | RM 30 | RM 1,500 | about RM 45 |
+
+## Validation charts
+
+![Validation charts](docs/validation_charts.png)
 
 ## How the model works
 

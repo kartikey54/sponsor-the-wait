@@ -21,7 +21,7 @@
   <section id="feed" class="view">
     <div class="hero">
       <h1>Some pets wait months for a home.<br>Help pay for the wait.</h1>
-      <p>Our model reads each listing and estimates how long the pet is likely to stay in care and what that costs. Pets most likely to wait longest come first. RM 5 buys about one day of food.</p>
+      <p>In 14,993 past PetFinder.my listings, 28% of pets were still waiting after 100 days. Our model reads each listing and estimates how long the pet is likely to stay in care and what that costs. Pets most likely to wait longest come first, and a sponsor matches gifts for them. RM 5 buys about one day of food.</p>
       <div class="filters">
         <label><input type="radio" name="sp" value="0" checked> All</label>
         <label><input type="radio" name="sp" value="1"> Dogs</label>
@@ -29,9 +29,10 @@
         <label class="sort">Sort <select id="sort"><option value="need">Longest likely wait</option><option value="budget">Largest care budget</option><option value="name">Name</option></select></label>
       </div>
     </div>
+    <div id="impact" class="impact"></div>
     <input id="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
     <div id="cards" class="cards"></div>
-    <p class="fine">Pets shown are made-up examples (the model was trained on the PetFinder.my Kaggle dataset). Donations in this demo are simulated; no money moves.</p>
+    <p class="fine">Pets, pictures, earlier gifts and the sponsor pool are made-up examples (the model was trained on the PetFinder.my Kaggle dataset). Donations in this demo are simulated; no money moves.</p>
   </section>
 
   <section id="create" class="view hidden">
@@ -71,15 +72,17 @@
         </div>
         <div class="row">
           <label>Adoption fee (RM) <input name="Fee" type="number" min="0" max="3000" value="0"></label>
-          <label>Pets you have listed before <input name="rescuer_listings" type="number" min="1" max="2000" value="1"></label>
+          <label>Listings you have posted, including this one <input name="rescuer_listings" type="number" min="1" max="500" value="1"></label>
         </div>
         <label>Description <textarea name="Description" rows="4" maxlength="3000">Mochi is a shy tabby who loves sunny windows. Found near a market, now healthy and litter trained.</textarea></label>
+        <label>Your payment page (optional, https link: DuitNow QR page, ToyyibPay or Billplz bill, shelter donation page) <input id="payLink" type="url" placeholder="https://" maxlength="300"></label>
         <details class="costs"><summary>Daily care cost assumptions (edit to match your shelter)</summary>
           <div class="row three">
-            <label>Dog, RM/day <input id="dailyDog" type="number" min="1" max="100" value="6"></label>
-            <label>Cat, RM/day <input id="dailyCat" type="number" min="1" max="100" value="4"></label>
-            <label>One-off vet check, RM <input id="vetOnce" type="number" min="0" max="5000" value="150"></label>
+            <label>Dog, RM/day <input id="dailyDog" type="number" min="1" max="30" value="6"></label>
+            <label>Cat, RM/day <input id="dailyCat" type="number" min="1" max="30" value="4"></label>
+            <label>One-off vet check, RM <input id="vetOnce" type="number" min="0" max="1000" value="150"></label>
           </div>
+          <p class="fine">Costs up to 1.5x the defaults count toward the goal guard. Higher costs need a receipt.</p>
         </details>
       </form>
       <aside id="estimate" class="panel"></aside>
@@ -90,17 +93,24 @@
 
   <section id="how" class="view hidden prose">
     <h1>How it works</h1>
+    <div class="judge"><b>Try it in 60 seconds</b>
+      <ol><li>Open <a href="#create" data-view="create">Start a campaign</a> and change any detail: the wait and budget update as you type.</li>
+      <li>Raise Photos to 6 and watch the listing fixes and the budget move.</li>
+      <li>Type a goal of RM 4,000. The guard holds it. Max out the daily costs: it still holds.</li>
+      <li>Set a fair goal, paste any https payment page, create the share link, and give RM 10.</li></ol></div>
     <ol>
       <li><b>Predict the wait.</b> A gradient-boosted tree model trained on 14,993 PetFinder.my listings estimates how long a pet is likely to stay in care, from details a rescuer already knows. It is validated so that no rescuer appears in both training and test data.</li>
       <li><b>Turn it into a budget.</b> Estimated days x daily food and care cost, plus one vet check. That is the campaign goal. Rescuers can edit the cost assumptions.</li>
       <li><b>Guard the goal.</b> A goal more than 2.5x the estimate is held for a quick human check. Goals near the estimate go live at once; goals far above it wait for a person to check.</li>
-      <li><b>Show who needs it most.</b> Donors see pets most likely to wait longest first, so money reaches the animals who need it most.</li>
+      <li><b>Show who needs it most.</b> Donors see pets most likely to wait longest first, so money reaches the animals who need it most. A partner sponsor (a pet food brand or vet clinic) can fund a pool that matches gifts 1:1 for pets with a 50%+ chance of a 100+ day wait, until the pool runs out.</li>
+      <li><b>Keep donors coming back.</b> Every gift is shown as days of care. Donors can sponsor a pet monthly, and see how many days of care they have funded.</li>
+      <li><b>Pay the rescuer directly.</b> The rescuer pastes their own payment page (DuitNow QR, ToyyibPay, Billplz or a shelter page). Gift buttons open it. The app never holds money.</li>
       <li><b>Shorten the wait.</b> Rescuers see listing fixes (more photos, fuller description, a video) the model links with shorter waits, and the care money each could save.</li>
     </ol>
     <h2>Costs</h2>
     <p>Static files only. The model (about 210 KB) runs in your browser. No server, no database, no paid AI calls. Campaign details live in the share link itself.</p>
     <h2>Limits</h2>
-    <p>The model finds patterns, not causes. It ranks well (AUC 0.77 for a 100+ day wait) but single-pet estimates are rough: typical error is about a month. Payments and the rescuer check are simulated in this demo; in production they would use PetFinder.my's existing donation gateway.</p>
+    <p>The model finds patterns, not causes. It ranks well (AUC 0.77 for a 100+ day wait) but single-pet estimates are rough: typical error is about a month. In this demo, gift totals, the sponsor pool and the rescuer check are simulated. Pet pictures are drawings, not photos.</p>
     <p><a href="https://github.com/kartikey54/sponsor-the-wait">Source code</a></p>
   </section>
 </main>

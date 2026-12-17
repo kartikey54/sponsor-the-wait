@@ -21,7 +21,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 1,
 "rescuer_listings": 2,
-"Description": "Bruno is a calm adult dog who was left at a petrol station. He walks well on a leash and likes to nap after his evening walk."
+"Description": "Bruno is a calm adult dog who was left at a petrol station. He walks well on a leash and likes to nap after his evening walk.",
+"seedRaised": 214,
+"seedMonthly": 3,
+"seedMatched": 90
 },
 {
 "PetID": "s02",
@@ -45,7 +48,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 4,
 "rescuer_listings": 30,
-"Description": "Kopi is a playful puppy from a litter we rescued near a construction site. He is curious, loves toys and is learning his name."
+"Description": "Kopi is a playful puppy from a litter we rescued near a construction site. He is curious, loves toys and is learning his name.",
+"seedRaised": 120,
+"seedMonthly": 0,
+"seedMatched": 0
 },
 {
 "PetID": "s03",
@@ -69,7 +75,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 2,
 "rescuer_listings": 1,
-"Description": "Sasha is a gentle German Shepherd mix. She needs a home with a yard and someone patient while she settles in."
+"Description": "Sasha is a gentle German Shepherd mix. She needs a home with a yard and someone patient while she settles in.",
+"seedRaised": 65,
+"seedMonthly": 1,
+"seedMatched": 0
 },
 {
 "PetID": "s04",
@@ -93,7 +102,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 1,
 "rescuer_listings": 1,
-"Description": "Small white dog found in the rain. Shy at first."
+"Description": "Small white dog found in the rain. Shy at first.",
+"seedRaised": 305,
+"seedMonthly": 2,
+"seedMatched": 110
 },
 {
 "PetID": "s05",
@@ -117,7 +129,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 1,
 "rescuer_listings": 3,
-"Description": "Rambo is an older dog with a big heart. He has some grey on his face and loves people more than other dogs."
+"Description": "Rambo is an older dog with a big heart. He has some grey on his face and loves people more than other dogs.",
+"seedRaised": 96,
+"seedMonthly": 1,
+"seedMatched": 40
 },
 {
 "PetID": "s06",
@@ -141,7 +156,10 @@
 "VideoAmt": 1,
 "PhotoAmt": 6,
 "rescuer_listings": 12,
-"Description": "Lucky is a friendly Labrador mix who loves water and fetch. He is good with children and already knows sit and stay. Fully vaccinated."
+"Description": "Lucky is a friendly Labrador mix who loves water and fetch. He is good with children and already knows sit and stay. Fully vaccinated.",
+"seedRaised": 240,
+"seedMonthly": 1,
+"seedMatched": 0
 },
 {
 "PetID": "s07",
@@ -165,7 +183,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 5,
 "rescuer_listings": 40,
-"Description": "Oyen is an orange kitten who purrs the moment you pick him up. Litter trained and eats dry food."
+"Description": "Oyen is an orange kitten who purrs the moment you pick him up. Litter trained and eats dry food.",
+"seedRaised": 150,
+"seedMonthly": 0,
+"seedMatched": 0
 },
 {
 "PetID": "s08",
@@ -189,7 +210,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 1,
 "rescuer_listings": 1,
-"Description": "Mimi is an adult black cat. Quiet and independent."
+"Description": "Mimi is an adult black cat. Quiet and independent.",
+"seedRaised": 180,
+"seedMonthly": 2,
+"seedMatched": 60
 },
 {
 "PetID": "s09",
@@ -213,7 +237,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 2,
 "rescuer_listings": 2,
-"Description": "Comot is a tabby girl rescued from a market. She is a little shy but loves chin scratches once she knows you."
+"Description": "Comot is a tabby girl rescued from a market. She is a little shy but loves chin scratches once she knows you.",
+"seedRaised": 75,
+"seedMonthly": 0,
+"seedMatched": 30
 },
 {
 "PetID": "s10",
@@ -237,7 +264,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 1,
 "rescuer_listings": 1,
-"Description": "Senior long hair cat, needs regular brushing. Owner passed away."
+"Description": "Senior long hair cat, needs regular brushing. Owner passed away.",
+"seedRaised": 40,
+"seedMonthly": 0,
+"seedMatched": 0
 },
 {
 "PetID": "s11",
@@ -261,7 +291,10 @@
 "VideoAmt": 0,
 "PhotoAmt": 3,
 "rescuer_listings": 8,
-"Description": "Two sister kittens who do everything together. We hope they can be adopted as a pair. Both are playful and healthy."
+"Description": "Two sister kittens who do everything together. We hope they can be adopted as a pair. Both are playful and healthy.",
+"seedRaised": 210,
+"seedMonthly": 1,
+"seedMatched": 0
 },
 {
 "PetID": "s12",
@@ -285,6 +318,9 @@
 "VideoAmt": 0,
 "PhotoAmt": 4,
 "rescuer_listings": 5,
-"Description": "Belang is a tuxedo cat with a funny meow. He gets on with other cats, uses the litter box and enjoys sitting by the window watching birds."
+"Description": "Belang is a tuxedo cat with a funny meow. He gets on with other cats, uses the litter box and enjoys sitting by the window watching birds.",
+"seedRaised": 130,
+"seedMonthly": 1,
+"seedMatched": 50
 }
 ]
