@@ -112,7 +112,7 @@ Donations go straight to the rescuer or shelter through a payment link (PetFinde
 | Worker CPU per request | 0.6 ms median; p99 2.3 ms and 5.0 ms in two runs (free plan limit 10 ms) |
 | Data per first visit (brotli) | 64 KB |
 | Errors / rate-limited | 0 / 0 |
-| API latency from Toronto | 33 ms median, 105 ms p95 |
+| API latency (one client) | 33 ms median, 105 ms p95 |
 | **Cost** | **US$0**; at Workers Paid rates (US$0.30 per million requests, US$0.02 per million CPU ms) about US$0.0002 |
 
 At this mix the free plan covers about 200,000 visitors a day. Past the daily limit the API returns 429: new links are unsigned and held for a check, and static pages keep loading.
