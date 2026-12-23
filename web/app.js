@@ -249,7 +249,7 @@
         ${c.held ? `<p class="guard warn">${esc(g.reason)} Donations open after a person checks it.</p>` : ""}
         <div class="bar big"><span style="width:${pct}%"></span></div>
         <p class="goal"><span id="raised">${rm(got)}</span> confirmed of ${rm(c.goal)}<span id="giftcount"></span></p>
-        <p class="sub"><span id="cdays">${Math.round(STW.careDays(got, c.pet.Type, costs))}</span> of ${Math.round(a.days)} expected days funded${matched && !c.held ? " &middot; a sponsor matches gifts 1:1 for this pet" : ""}</p>
+        <p class="sub"><span id="cdays">${Math.round(STW.careDays(got, c.pet.Type, costs))}</span> of ${Math.round(a.days)} expected days funded${matched && !c.held ? " &middot; long-wait pet: eligible for a partner's sponsor match (matching not live in this demo)" : ""}</p>
         <div class="give">${[5, 10, 25, 50].map((n) => `<button data-pet="${esc(c.id)}" data-amt="${n}" disabled>${rm(n)}</button>`).join("")}<button class="month" data-pet="${esc(c.id)}" data-amt="30" data-monthly="1" disabled>RM 30/mo</button></div>
         <div id="checkout" class="checkout hidden"></div>
         ${pay ? `<p class="payto">The rescuer also lists their own payment page: <b>${esc(new URL(pay).hostname)}</b>. Gifts made there are not counted in this total.</p>${STW.knownGateway(pay) ? `<p class="fine">${esc(new URL(pay).hostname)} is a known payment gateway.</p>` : `<p class="guard warn">Unverified payment page: not a gateway we recognise. Give only if you know this rescuer. On PetFinder.my, only a verified listing owner could set it.</p>`}` : ""}

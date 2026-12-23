@@ -84,7 +84,7 @@ async function handleCallback(env, f) {
   const p = await env.DB.prepare("SELECT * FROM payments WHERE gateway_ref = ?").bind(String(f.id || "")).first();
   if (!p) return { status: 404, body: { error: "Unknown bill." } };
   if (p.mode !== gatewayMode(env)) return { status: 409, body: { error: "Mode mismatch." } };
-  const paid = f.paid === "true" && Number(f.paid_amount) === p.amount_sen;
+  const paid = f.paid === "true" && f.state === "paid" && Number(f.paid_amount) === p.amount_sen;
   if (p.status === "pending") {
     await env.DB.prepare("UPDATE payments SET status = ?, paid_at = ? WHERE id = ? AND status = 'pending'")
       .bind(paid ? "paid" : "failed", paid ? new Date().toISOString() : null, p.id).run();
@@ -112,7 +112,7 @@ export default {
       if (text.length > MAX_BODY) return json({ error: "Campaign too large." }, 413);
       let c;
       try { c = JSON.parse(text); } catch (e) { return json({ error: "Not JSON." }, 400); }
-      if (!c || typeof c !== "object" || !c.pet || typeof c.pet !== "object") return json({ error: "Missing pet." }, 400);
+      if (!c || typeof c !== "object" || Array.isArray(c) || !c.pet || typeof c.pet !== "object" || Array.isArray(c.pet)) return json({ error: "Missing pet." }, 400);
       if (c.pay && !STW.safePayLink(c.pay)) return json({ error: "Payment page must be a full https:// link." }, 400);
       const r = review(c);
       // The server picks the campaign id, so nobody can sign a second link that adds to another campaign's total.
@@ -143,6 +143,13 @@ export default {
       if (k.r.held) return json({ error: "This campaign is held for a check, so it cannot take gifts yet." }, 403);
       const amount = Number(b.amount);
       if (!Number.isInteger(amount) || amount < 1 || amount > 5000) return json({ error: "Gift must be RM 1 to RM 5,000." }, 400);
+      // A campaign never takes more than its goal, and at most 8 gifts a minute (bot-like bursts are held).
+      const goal = Math.round(Number(k.c.goal) || 0);
+      const { raised } = await campaignTotal(env, k.c.id);
+      if (raised >= goal) return json({ error: "This campaign is fully funded. Thank you." }, 409);
+      if (amount > goal - raised) return json({ error: `This campaign needs only RM ${Math.ceil(goal - raised)} more.` }, 400);
+      const burst = await env.DB.prepare("SELECT COUNT(*) AS n FROM payments WHERE campaign = ? AND created_at > ?").bind(String(k.c.id), new Date(Date.now() - 60000).toISOString()).first();
+      if (burst.n >= 8) return json({ error: "Too many gifts to this campaign in a minute. Try again shortly." }, 429);
       const mode = gatewayMode(env);
       const id = randomId("p");
       let ref = randomId("test_"), checkout = null;
