@@ -119,3 +119,67 @@ test("look-alike gateway subdomains and multi-pet campaigns are not trusted", ()
   assert.ok(STW.goalCheck(model, 300, 500, 500, 1).ok);
   assert.ok(!STW.goalCheck(model, 300, 500, 500, 3).ok);
 });
+
+// Fail-closed gift buttons on shared links: only a signed, unheld link opens them.
+test("link gate: tampered, held, busy (429), server error and unreachable links stay closed", () => {
+  const tampered = STW.linkGate({ ok: true, status: 200, body: { valid: false, signed: true, held: false } });
+  assert.strictEqual(tampered.open, false);
+  assert.strictEqual(tampered.kind, "tampered");
+  assert.match(tampered.notice, /changed after it was signed/);
+  const unsigned = STW.linkGate({ ok: true, status: 200, body: { valid: false, signed: false } });
+  assert.strictEqual(unsigned.open, false);
+  assert.match(unsigned.notice, /not signed/);
+  const held = STW.linkGate({ ok: true, status: 200, body: { valid: true, held: true, reason: "Campaigns for more than one pet are checked by a person before going live." } });
+  assert.strictEqual(held.open, false);
+  assert.match(held.notice, /more than one pet/);
+  const busy = STW.linkGate({ ok: false, status: 429, body: { error: "Too many requests." } });
+  assert.strictEqual(busy.open, false);
+  assert.match(busy.notice, /Could not check this link \(the server is busy\), so donations are held/);
+  const err = STW.linkGate({ ok: false, status: 500 });
+  assert.strictEqual(err.open, false);
+  const down = STW.linkGate({ error: "TypeError: Failed to fetch" });
+  assert.strictEqual(down.open, false);
+  assert.match(down.notice, /could not be reached/);
+  // A 200 that is not a verify answer (for example an HTML page from a static host) is not a pass.
+  assert.strictEqual(STW.linkGate({ ok: true, status: 200, body: "<html>" }).open, false);
+  assert.strictEqual(STW.linkGate({ ok: true, status: 200, body: { valid: "yes" } }).open, false);
+  assert.strictEqual(STW.linkGate(undefined).open, false);
+});
+
+test("link gate: a signed link within the guard opens the gift buttons", () => {
+  const g = STW.linkGate({ ok: true, status: 200, body: { valid: true, held: false, maxGoal: 1234 } });
+  assert.strictEqual(g.open, true);
+  assert.match(g.notice, /RM 1234/);
+});
+
+test("goal guard gives the real reason: empty goal and multi-pet campaigns", () => {
+  assert.match(STW.goalCheck(model, "", 500, 500, 1).reason, /at least RM 10/);
+  assert.match(STW.goalCheck(model, 300, 500, 500, 2).reason, /more than one pet/);
+});
+
+test("a blank age is not scored as 0 months", () => {
+  const base = { Type: 2, Breed1: 266, PhotoAmt: 1, Description: "shy tabby" };
+  const blank = STW.featurize(model, base);
+  const zero = STW.featurize(model, Object.assign({ Age: 0 }, base));
+  const i = model.features.indexOf("Age");
+  assert.notStrictEqual(blank[i], 0);
+  assert.strictEqual(zero[i], 0);
+});
+
+// Gateway callbacks (worker/gateway.js): Billplz-style X-Signature over sorted key+value pairs.
+test("gateway callback signature: valid passes, any edit or wrong key fails", async () => {
+  const gw = await import("../worker/gateway.js");
+  assert.strictEqual(gw.xSignatureSource({ paid: "true", amount: "1000", id: "b1", x_signature: "zz" }), "amount1000|idb1|paidtrue");
+  const env = { TEST_XSIG_KEY: "k-test" };
+  const f = await gw.simulatedCallback(env, { ref: "test_abc", amountSen: 1000, paid: true });
+  assert.ok(await gw.verifyXSignature(f, "k-test"));
+  assert.ok(!(await gw.verifyXSignature(Object.assign({}, f, { paid_amount: "100000" }), "k-test")));
+  assert.ok(!(await gw.verifyXSignature(f, "other-key")));
+  assert.ok(!(await gw.verifyXSignature(Object.assign({}, f, { x_signature: undefined }), "k-test")));
+  assert.ok(!(await gw.verifyXSignature(f, "")));
+  assert.strictEqual(gw.gatewayMode(env), "test");
+  assert.strictEqual(gw.gatewayMode({ BILLPLZ_API_KEY: "a", BILLPLZ_COLLECTION: "b", BILLPLZ_XSIG_KEY: "c" }), "live");
+  // Test callbacks are signed with the test key, so they can never pass as live ones.
+  assert.strictEqual(gw.callbackKey({ BILLPLZ_API_KEY: "a", BILLPLZ_COLLECTION: "b", BILLPLZ_XSIG_KEY: "c", TEST_XSIG_KEY: "k-test" }), "c");
+  assert.strictEqual(gw.callbackKey({}), "");
+});

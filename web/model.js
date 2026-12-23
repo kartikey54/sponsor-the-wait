@@ -192,7 +192,7 @@
     return { P, pLong: P[4], days, cls: speedClass(model, days), label: waitLabel(days), budget, refBudget, fixes };
   }
 
-  // Campaign state lives in the share link (no database). Base64url JSON with a short checksum.
+  // Campaign details live in the share link (base64url JSON with a short checksum; the server signs it). The server keeps only confirmed gifts.
   function checksum(s) {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -222,6 +222,21 @@
     }
   }
 
+  // Should a shared campaign link open with live gift buttons? Fail closed: buttons stay disabled unless the
+  // server answered and said the link is signed (valid) and its goal is within the guard (not held).
+  // res: { ok, status, body } from fetch, or { error } when the call never came back (offline, static mirror).
+  function linkGate(res) {
+    const r = res || {};
+    const j = r.body && typeof r.body === "object" ? r.body : null;
+    if (r.error || !r.ok || !j || typeof j.valid !== "boolean") {
+      const why = r.status === 429 ? "the server is busy" : r.status ? "the server returned an error" : "the server could not be reached";
+      return { open: false, kind: "unchecked", notice: `Could not check this link (${why}), so donations are held. Reload in a minute to try again.` };
+    }
+    if (!j.valid) return { open: false, kind: "tampered", notice: (j.signed === false ? "This link is not signed" : "This link was changed after it was signed") + ", so donations are held until the rescuer shares a fresh link." };
+    if (j.held) return { open: false, kind: "held", notice: (j.reason || "This goal needs a quick check.") + " Donations open after a person checks it." };
+    return { open: true, kind: "ok", notice: `Server-checked: signed link, goal within the guard limit of RM ${j.maxGoal}.` };
+  }
+
   // Simple client-side bot signals for the simulated donate form (the payment processor does the real fraud checks).
   function botSignals(ev) {
     const reasons = [];
@@ -233,7 +248,7 @@
 
   const api = { tokens, textScore, predictProba, featurize, expectedDays, speedClass, careBudget, goalCheck, guardBase, analyse,
     careDays, sponsorMatch, safePayLink, knownGateway, DEFAULT_COSTS,
-    encodeCampaign, decodeCampaign, botSignals, waitLabel, CLASS_LABEL };
+    encodeCampaign, decodeCampaign, botSignals, linkGate, waitLabel, CLASS_LABEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.STW = api;
 })(typeof window !== "undefined" ? window : globalThis);

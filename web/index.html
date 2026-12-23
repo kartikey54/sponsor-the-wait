@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sponsor the Wait</title>
 <meta name="description" content="Fund the days a rescue pet waits for a home. A small model estimates the wait and the care budget, right in your browser.">
+<script>
+  // The GitHub Pages copy has no server, so links could not be checked there. Send visitors to the live app.
+  if (/\.github\.io$/.test(location.hostname)) location.replace("https://sponsor-the-wait.sharmakartikey54.workers.dev/" + location.hash);
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,7 +41,7 @@
 
   <section id="create" class="view hidden">
     <h1>Start a campaign for a pet in your care</h1>
-    <p class="lead">Fill in what you know. The estimate updates as you type and never leaves your device.</p>
+    <p class="lead">Fill in what you know. The estimate is worked out in your browser as you type. Nothing is sent until you press Create share link: then the campaign goes to our server to be checked and signed.</p>
     <div class="two">
       <form id="pet" autocomplete="off">
         <div class="row">
@@ -96,14 +100,15 @@
       <ol><li>Open <a href="#create" data-view="create">Start a campaign</a> and change any detail: the wait and budget update as you type.</li>
       <li>Raise Photos to 6 and watch the listing fixes and the budget move.</li>
       <li>Type a goal of RM 4,000. The guard holds it. Max out the daily costs: it still holds.</li>
-      <li>Set a fair goal, paste any https payment page, create the share link, and give RM 10.</li></ol></div>
+      <li>Set a fair goal, create the share link, give RM 10 and simulate the payment: the shared total moves only when the signed confirmation arrives.</li>
+      <li>Edit one character of the goal in the link, or open it offline: the gift buttons stay off.</li></ol></div>
     <ol>
       <li><b>Predict the wait.</b> A gradient-boosted tree model trained on 14,993 PetFinder.my listings estimates how long a pet is likely to stay in care, from details a rescuer already knows about this pet. It is validated so that no rescuer appears in both training and test data.</li>
       <li><b>Turn it into a budget.</b> Estimated days x daily food and care cost, plus one vet check. That is the campaign goal. Rescuers can edit the cost assumptions.</li>
       <li><b>Guard the goal.</b> A goal more than 2.5x the estimate is held for a quick human check. Goals near the estimate go live at once; goals far above it wait for a person to check.</li>
       <li><b>Show who needs it most.</b> Donors see pets most likely to wait longest first, so money reaches the animals who need it most. A partner sponsor (a pet food brand or vet clinic) can fund a pool that matches gifts 1:1 for pets with a 50%+ chance of a 100+ day wait, until the pool runs out.</li>
       <li><b>Keep donors coming back.</b> Every gift is shown as days of care. Donors can sponsor a pet monthly, and see how many days of care they have funded.</li>
-      <li><b>Pay the rescuer directly.</b> The rescuer pastes their own payment page (DuitNow QR, ToyyibPay, Billplz or a shelter page). Gift buttons open it. The app never holds money.</li>
+      <li><b>Count only confirmed gifts.</b> A gift starts a payment at a gateway (Billplz in our adapter). The campaign total moves only when the gateway's signed callback says it is paid, and every visitor sees the same total. This demo runs in test mode: no gateway account is connected, and a test checkout sends the same signed callback. A rescuer can also add their own payment page (DuitNow QR, ToyyibPay, a shelter page); gifts there are not counted.</li>
       <li><b>Shorten the wait.</b> Rescuers see listing fixes (more photos, fuller description, a video) the model links with shorter waits, and the care money each could save.</li>
     </ol>
     <h2>Costs, measured on Cloudflare Workers (free plan)</h2>
@@ -115,9 +120,9 @@
       <tr><td>Data per first visit (brotli)</td><td>64 KB</td></tr>
       <tr><td>Errors</td><td>0</td></tr>
       <tr><td><b>Cost</b></td><td><b>US$0</b> (about US$0.0002 at paid Workers rates)</td></tr></table>
-    <p>At this mix the free plan covers about 200,000 visitors a day. Past that, new campaign links wait for a check (unsigned links are held); the pages keep loading.</p>
+    <p>At this mix the free plan covers about 200,000 visitors a day. Past that, the server answers "busy": new links are unsigned and every campaign link opens with gifts held until the server answers again; the pages keep loading.</p>
     <h2>Limits</h2>
-    <p>The model finds patterns, not causes. It ranks well (AUC 0.75 for a 100+ day wait; of the pets it ranks in its top 10%, 65% really waited 100+ days, against 28% overall) but single-pet estimates are rough: typical error is about a month. In this demo, gift totals, the sponsor pool and the rescuer check are simulated. Pet pictures are drawings, not photos.</p>
+    <p>The model finds patterns, not causes. It ranks well (AUC 0.75 for a 100+ day wait; of the pets it ranks in its top 10%, 65% really waited 100+ days, against 28% overall) but single-pet estimates are rough: typical error is about a month. In this demo the payment gateway runs in test mode, and the feed's earlier gifts, the sponsor pool and the rescuer check are simulated. Pet pictures are drawings, not photos.</p>
     <p><a href="https://github.com/kartikey54/sponsor-the-wait">Source code</a></p>
   </section>
 </main>

@@ -121,6 +121,7 @@
     const id = b.dataset.pet, amt = Number(b.dataset.amt), monthly = !!b.dataset.monthly;
     const x = byId[id];
     const camp = currentCampaign && currentCampaign.c.id === id ? currentCampaign : null;
+    if (camp) { campaignGift(camp, amt, monthly); return; }
     const pLong = x ? x.a.pLong : camp ? camp.a.pLong : 0;
     const type = x ? x.p.Type : camp ? Number(camp.c.pet.Type) : 1;
     const name = x ? x.p.Name : camp ? camp.c.pet.Name || "this pet" : "this pet";
@@ -154,6 +155,8 @@
       if (!el.name) continue;
       if (el.tagName === "TEXTAREA" || el.name === "Name") { p[el.name] = el.value; continue; }
       let v = Number(el.value);
+      // A blank number field is "not known": leave it out so the model uses its default (never 0 months old).
+      if (el.type === "number" && el.value.trim() === "") continue;
       // Keep numbers inside the field's range and show the corrected value, so -3 photos never scores.
       if (el.type === "number") {
         const lo = Number(el.min), hi = Number(el.max);
@@ -175,7 +178,8 @@
       <div class="stat"><span>${rm(a.budget)}</span> estimated care budget</div>
       <h3>Listing fixes</h3>${fixes}
       ${editable ? `<h3>Campaign goal</h3>
-      <label class="goalin">Goal (RM) <input id="goal" type="number" min="10" value="${Math.min(a.budget, STW.goalCheck(model, a.budget, a.budget, a.refBudget, p.Quantity).max || a.budget)}"></label>
+      <label class="goalin">Goal (RM) <input id="goal" type="number" min="10" value="${typedGoal !== null ? esc(typedGoal) : Math.min(a.budget, STW.goalCheck(model, a.budget, a.budget, a.refBudget, p.Quantity).max || a.budget)}"></label>
+      <p class="fine">${typedGoal !== null ? `Your goal is kept while you edit the pet. <a href="#" id="suggest">Use the suggested goal</a>.` : "Suggested from the estimate. Type your own if you like."}</p>
       <p id="guard" class="guard"></p>
       <button id="publish" class="primary">Create share link</button>
       <p class="fine">Model estimates are rough (typical error about a month). Use them as a starting point.</p>` : ""}`;
@@ -190,10 +194,13 @@
       $("#guard").className = "guard " + (g.ok ? "good" : "warn");
       return g;
     };
-    $("#goal").addEventListener("input", check);
+    $("#goal").addEventListener("input", () => { typedGoal = $("#goal").value; check(); });
+    const sug = $("#suggest");
+    if (sug) sug.addEventListener("click", (e) => { e.preventDefault(); typedGoal = null; renderEstimate(); });
     check();
     $("#publish").addEventListener("click", () => {
       const g = check();
+      if (!(Number($("#goal").value) >= 10)) { toast("Enter a goal of at least RM 10."); return; }
       const pay = STW.safePayLink($("#payLink").value);
       if ($("#payLink").value.trim() && !pay) { toast("Payment page must be a full https:// link."); return; }
       const c = { v: 1, pet: p, goal: Math.round(Number($("#goal").value)), budget: a.budget, held: !g.ok, costs: costOpts(), pay: pay || undefined, id: "c" + Date.now().toString(36) };
@@ -202,10 +209,15 @@
       fetch("api/campaign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c) })
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
         .then((j) => { location.hash = "c=" + j.token + "&s=" + j.sig; })
-        .catch(() => { location.hash = "c=" + STW.encodeCampaign(c); });
+        .catch((status) => {
+          // No signature means the link opens with donations held. Say so, so the rescuer can retry.
+          location.hash = "c=" + STW.encodeCampaign(c);
+          toast((status === 429 ? "The server is busy" : "The server could not sign this link") + ": it opens with donations held. Try Create share link again in a minute.");
+        });
     });
   }
-  // Editing the payment link should not reset a goal the rescuer already typed.
+  // A goal the rescuer typed stays put while other fields change (pet details, costs, payment link).
+  let typedGoal = null;
   form.addEventListener("input", (e) => { if (e.target.id !== "payLink") renderEstimate(); });
 
   // ---------- campaign page ----------
@@ -219,10 +231,11 @@
     const clamp = (n, d, lo, hi) => (Number.isFinite(Number(n)) ? Math.min(Math.max(Number(n), lo), hi) : d);
     const costs = { dailyDog: clamp(cc.dailyDog, 6, 1, 30), dailyCat: clamp(cc.dailyCat, 4, 1, 30), vetOnce: clamp(cc.vetOnce, 150, 0, 1000) };
     const a = STW.analyse(model, c.pet, costs);
-    c.held = !STW.goalCheck(model, c.goal, a.budget, a.refBudget, c.pet.Quantity).ok;
+    const g = STW.goalCheck(model, c.goal, a.budget, a.refBudget, c.pet.Quantity);
+    c.held = !g.ok;
     const pay = STW.safePayLink(c.pay);
-    currentCampaign = { c, a, costs, pay };
-    const got = raised(c.id);
+    currentCampaign = { c, a, costs, pay, open: false };
+    const got = 0; // confirmed total comes from the server ledger once the link is checked
     const matched = STW.sponsorMatch(a.pLong, 1, poolLeft()) > 0 && (!pay || STW.knownGateway(pay)); // no match for unverified pages
     const daily = Number(c.pet.Type) === 2 ? costs.dailyCat : costs.dailyDog;
     const msg = `${c.pet.Name || "This pet"} will likely wait ${a.label} for a home. RM ${Math.round(daily * 2)} pays for 2 days of care.`;
@@ -232,30 +245,79 @@
         <p class="kicker">Care campaign</p>
         <h1>Help ${esc(c.pet.Name || "this pet")} through the wait</h1>
         <p class="lead">${esc(c.pet.Description || "")}</p>
-        ${c.held ? `<p class="guard warn">This goal is above 2.5x the model's care estimate, so it is held for a quick check before donations open.</p>` : ""}
+        <p class="guard verify checking">Checking this link with the server. Gift buttons stay off until it answers.</p>
+        ${c.held ? `<p class="guard warn">${esc(g.reason)} Donations open after a person checks it.</p>` : ""}
         <div class="bar big"><span style="width:${pct}%"></span></div>
-        <p class="goal">${rm(got)} raised of ${rm(c.goal)}</p>
-        <p class="sub">${Math.round(STW.careDays(got, c.pet.Type, costs))} of ${Math.round(a.days)} expected days funded${matched && !c.held ? " &middot; a sponsor matches gifts 1:1 for this pet" : ""}</p>
-        <div class="give">${[5, 10, 25, 50].map((n) => `<button data-pet="${esc(c.id)}" data-amt="${n}" ${c.held ? "disabled" : ""}>${rm(n)}</button>`).join("")}<button class="month" data-pet="${esc(c.id)}" data-amt="30" data-monthly="1" ${c.held ? "disabled" : ""}>RM 30/mo</button></div>
+        <p class="goal"><span id="raised">${rm(got)}</span> confirmed of ${rm(c.goal)}<span id="giftcount"></span></p>
+        <p class="sub"><span id="cdays">${Math.round(STW.careDays(got, c.pet.Type, costs))}</span> of ${Math.round(a.days)} expected days funded${matched && !c.held ? " &middot; a sponsor matches gifts 1:1 for this pet" : ""}</p>
+        <div class="give">${[5, 10, 25, 50].map((n) => `<button data-pet="${esc(c.id)}" data-amt="${n}" disabled>${rm(n)}</button>`).join("")}<button class="month" data-pet="${esc(c.id)}" data-amt="30" data-monthly="1" disabled>RM 30/mo</button></div>
+        <div id="checkout" class="checkout hidden"></div>
         ${pay ? `<p class="payto">Gifts go straight to the rescuer's payment page: <b>${esc(new URL(pay).hostname)}</b>. This app never holds the money.</p>${STW.knownGateway(pay) ? `<p class="fine">${esc(new URL(pay).hostname)} is a known payment gateway.</p>` : `<p class="guard warn">Unverified payment page: not a gateway we recognise. Give only if you know this rescuer. On PetFinder.my, only a verified listing owner could set it.</p>`}` : `<p class="fine">This campaign has no payment page yet, so gifts are recorded as pledges only.</p>`}
-        <p class="fine">RM 5 covers about a day of food. Demo: gift totals are stored only in this browser.</p>
+        <p class="fine">RM 5 covers about a day of food. The total counts only gifts a payment gateway has confirmed, and every visitor sees the same total.</p>
+        <p class="testmode">Test mode: no live payment gateway is connected, so no money moves. Gifts go through a test checkout that sends the same signed confirmation a gateway would.</p>
         <div class="share"><p class="sharemsg">${esc(msg)}</p><button id="copy" class="ghost">Copy share message and link</button></div>
       </div><aside class="panel">${estimateHTML(c.pet, a, false)}</aside></div>`;
     $("#copy").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(msg + " " + location.href); toast("Message and link copied"); });
   }
 
-  // Server check of a signed link: a goal edited in the link fails the signature and is held.
+  // Server check of a signed link. Fail closed: gift buttons were rendered disabled and open only when the server
+  // says the link is signed and its goal is within the guard. A tampered link, a held goal, a 429, a server error or
+  // no server at all (offline, static mirror) all keep them disabled, with a notice saying why.
+  function setRaised(camp, j) {
+    if (!camp || typeof j.raised !== "number") return;
+    camp.raised = j.raised;
+    $("#raised").textContent = rm(j.raised);
+    $("#giftcount").textContent = j.gifts ? ` (${j.gifts} gift${j.gifts === 1 ? "" : "s"})` : "";
+    $("#cdays").textContent = Math.round(STW.careDays(j.raised, camp.c.pet.Type, camp.costs));
+    const pct = Math.min(100, Math.round((100 * j.raised) / Math.max(camp.c.goal, 1)));
+    const bar = $("#campaign .bar span");
+    if (bar) bar.style.width = pct + "%";
+  }
   function verifyLink(tok, sig) {
+    const camp = currentCampaign;
+    const apply = (res) => {
+      if (camp !== currentCampaign) return; // the visitor moved on
+      const gate = STW.linkGate(res);
+      const el = $("#campaign .verify");
+      if (el) { el.className = "guard verify " + (gate.open ? "good" : "warn"); el.textContent = gate.notice; }
+      camp.open = gate.open;
+      document.querySelectorAll("#campaign .give button").forEach((b) => (b.disabled = !gate.open));
+      if (res.body) setRaised(camp, res.body);
+    };
     fetch("api/verify?t=" + encodeURIComponent(tok) + "&s=" + encodeURIComponent(sig))
-      .then((r) => r.json())
+      .then((r) => r.json().then((body) => ({ ok: r.ok, status: r.status, body }), () => ({ ok: false, status: r.status })))
+      .then(apply, (e) => apply({ error: String(e) }));
+  }
+
+  // A gift on a campaign: the server creates a pending payment, the donor pays, the gateway confirms it, and only then
+  // does the shared total move. In test mode the checkout below stands in for the gateway's page.
+  function campaignGift(camp, amt, monthly) {
+    if (!camp.open) { toast("Donations are held for this link."); return; }
+    const box = $("#checkout");
+    const [tok, sig] = location.hash.slice(3).split("&s=");
+    fetch("api/gift", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t: tok, s: sig || "", amount: amt, monthly }) })
+      .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(j.error || "Gift could not start (" + r.status + ")."))))
       .then((j) => {
-        const el = $("#campaign .kicker");
-        if (!el || $("#campaign .verify")) return;
-        if (j.valid && !j.held) { el.insertAdjacentHTML("afterend", `<p class="guard good verify">Server-checked: goal is under the guard limit of RM ${j.maxGoal}. Signed link.</p>`); return; }
-        el.insertAdjacentHTML("afterend", `<p class="guard warn verify">${j.valid ? "This goal is held for a quick check." : (sig ? "This link was changed after it was signed" : "This link is not signed") + ", so donations are held until the rescuer shares a fresh link."}</p>`);
-        document.querySelectorAll("#campaign .give button").forEach((b) => (b.disabled = true));
+        if (j.mode === "live" && j.checkout) { window.open(j.checkout, "_blank", "noopener"); toast("Opening the payment page. The total updates when the gateway confirms."); return; }
+        const days = STW.careDays(amt, camp.c.pet.Type, camp.costs);
+        box.classList.remove("hidden");
+        box.innerHTML = `<p class="kicker">Test checkout (no money moves)</p>
+          <p><b>${rm(amt)}${monthly ? " a month" : ""}</b> for ${esc(camp.c.pet.Name || "this pet")}: about ${Math.max(1, Math.round(days))} day${Math.round(days) > 1 ? "s" : ""} of care.</p>
+          <p class="fine">In a live deployment this is the gateway's page (FPX, card or DuitNow). Here you choose the outcome.</p>
+          <button class="primary" data-sim="1">Simulate a successful payment</button> <button class="ghost" data-sim="0">Simulate a failed payment</button>
+          ${camp.pay ? `<p class="fine">Or give on the rescuer's own page, <a href="${esc(camp.pay)}" target="_blank" rel="noopener">${esc(new URL(camp.pay).hostname)}</a>. Gifts there are not counted here.</p>` : ""}`;
+        box.querySelectorAll("button[data-sim]").forEach((btn) => btn.addEventListener("click", () => {
+          box.querySelectorAll("button").forEach((x) => (x.disabled = true));
+          fetch("api/test/pay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ payment: j.payment, paid: btn.dataset.sim === "1" }) })
+            .then((r) => r.json())
+            .then((res) => {
+              box.classList.add("hidden");
+              if (res.state === "paid") { setRaised(camp, res); toast(`Thank you. The gateway confirmed ${rm(amt)}: the shared total now shows it.`); }
+              else toast(res.state === "failed" ? "Payment failed, so nothing was added to the total." : res.error || "Payment not confirmed.");
+            }, () => toast("Could not reach the server. Nothing was added."));
+        }));
       })
-      .catch(() => {});
+      .catch((e) => toast(typeof e === "string" ? e : "Could not reach the server. No gift was started."));
   }
 
   function route() {
@@ -264,7 +326,7 @@
       const [tok, sig] = h.slice(2).split("&s=");
       renderCampaign(tok);
       show("campaign");
-      verifyLink(tok, sig || ""); // on the Workers host an unsigned link is held; on a static mirror there is no /api
+      verifyLink(tok, sig || "");
       return;
     }
     const v = ["feed", "create", "how"].includes(h) ? h : "feed";
